@@ -410,6 +410,12 @@ inline constexpr NotifyConnectResult::Impl_::Impl_(
         negotiation_id_(
             &::google::protobuf::internal::fixed_address_empty_string,
             ::_pbi::ConstantInitialized()),
+        relay_ticket_(
+            &::google::protobuf::internal::fixed_address_empty_string,
+            ::_pbi::ConstantInitialized()),
+        relay_cert_sha256_(
+            &::google::protobuf::internal::fixed_address_empty_string,
+            ::_pbi::ConstantInitialized()),
         address_{nullptr},
         peer_addr_{nullptr},
         relay_addr_{nullptr},
@@ -500,8 +506,9 @@ inline constexpr ReqRespondPeerReqConnect::Impl_::Impl_(
       : _cached_size_{0},
         ip_list_{nullptr},
         peer_id_{0u},
-        agree_{false},
         auth_version_{0u},
+        agree_{false},
+        relay_capable_{false},
         server_preference_{static_cast< ::mqas::tools::proto::p2p::ServerPreference >(0)} {}
 
 template <typename>
@@ -530,7 +537,8 @@ inline constexpr ReqConnectPeer::Impl_::Impl_(
         ip_list_{nullptr},
         peer_id_{0u},
         auth_version_{0u},
-        server_preference_{static_cast< ::mqas::tools::proto::p2p::ServerPreference >(0)} {}
+        server_preference_{static_cast< ::mqas::tools::proto::p2p::ServerPreference >(0)},
+        relay_capable_{false} {}
 
 template <typename>
 PROTOBUF_CONSTEXPR ReqConnectPeer::ReqConnectPeer(::_pbi::ConstantInitialized)
@@ -691,10 +699,12 @@ const ::uint32_t
         PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::p2p::ReqConnectPeer, _impl_.ip_list_),
         PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::p2p::ReqConnectPeer, _impl_.auth_version_),
         PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::p2p::ReqConnectPeer, _impl_.server_preference_),
+        PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::p2p::ReqConnectPeer, _impl_.relay_capable_),
         1,
         0,
         2,
         3,
+        4,
         PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::p2p::ReqRespondPeerReqConnect, _impl_._has_bits_),
         PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::p2p::ReqRespondPeerReqConnect, _internal_metadata_),
         ~0u,  // no _extensions_
@@ -708,10 +718,12 @@ const ::uint32_t
         PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::p2p::ReqRespondPeerReqConnect, _impl_.ip_list_),
         PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::p2p::ReqRespondPeerReqConnect, _impl_.auth_version_),
         PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::p2p::ReqRespondPeerReqConnect, _impl_.server_preference_),
+        PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::p2p::ReqRespondPeerReqConnect, _impl_.relay_capable_),
         1,
-        2,
-        0,
         3,
+        0,
+        2,
+        5,
         4,
         PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::p2p::RespondConnectPeer, _impl_._has_bits_),
         PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::p2p::RespondConnectPeer, _internal_metadata_),
@@ -761,22 +773,26 @@ const ::uint32_t
         PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::p2p::NotifyConnectResult, _impl_.psk_expires_at_ms_),
         PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::p2p::NotifyConnectResult, _impl_.negotiation_id_),
         PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::p2p::NotifyConnectResult, _impl_.use_non_lobby_socket_),
-        9,
+        PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::p2p::NotifyConnectResult, _impl_.relay_ticket_),
+        PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::p2p::NotifyConnectResult, _impl_.relay_cert_sha256_),
+        11,
+        12,
+        15,
         10,
-        13,
         8,
-        6,
         0,
-        5,
         7,
-        14,
+        9,
+        16,
         1,
         2,
         3,
-        11,
-        12,
+        13,
+        14,
         4,
-        15,
+        17,
+        5,
+        6,
         PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::p2p::ReqP2PServerReady, _impl_._has_bits_),
         PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::p2p::ReqP2PServerReady, _internal_metadata_),
         ~0u,  // no _extensions_
@@ -841,15 +857,15 @@ static const ::_pbi::MigrationSchema
         {77, -1, -1, sizeof(::mqas::tools::proto::p2p::ReqUnregistePeer)},
         {85, 94, -1, sizeof(::mqas::tools::proto::p2p::RespondUnregistePeer)},
         {95, 110, -1, sizeof(::mqas::tools::proto::p2p::ConnectPeerData)},
-        {117, 129, -1, sizeof(::mqas::tools::proto::p2p::ReqConnectPeer)},
-        {133, 146, -1, sizeof(::mqas::tools::proto::p2p::ReqRespondPeerReqConnect)},
-        {151, 161, -1, sizeof(::mqas::tools::proto::p2p::RespondConnectPeer)},
-        {163, 173, -1, sizeof(::mqas::tools::proto::p2p::NotifyConnectPeerData)},
-        {175, 199, -1, sizeof(::mqas::tools::proto::p2p::NotifyConnectResult)},
-        {215, 225, -1, sizeof(::mqas::tools::proto::p2p::ReqP2PServerReady)},
-        {227, 237, -1, sizeof(::mqas::tools::proto::p2p::NotifyP2PServerReady)},
-        {239, 248, -1, sizeof(::mqas::tools::proto::p2p::NotifyPeerWantConnect)},
-        {249, 261, -1, sizeof(::mqas::tools::proto::p2p::ReqSubmitRecvPeerKeyCode)},
+        {117, 130, -1, sizeof(::mqas::tools::proto::p2p::ReqConnectPeer)},
+        {135, 149, -1, sizeof(::mqas::tools::proto::p2p::ReqRespondPeerReqConnect)},
+        {155, 165, -1, sizeof(::mqas::tools::proto::p2p::RespondConnectPeer)},
+        {167, 177, -1, sizeof(::mqas::tools::proto::p2p::NotifyConnectPeerData)},
+        {179, 205, -1, sizeof(::mqas::tools::proto::p2p::NotifyConnectResult)},
+        {223, 233, -1, sizeof(::mqas::tools::proto::p2p::ReqP2PServerReady)},
+        {235, 245, -1, sizeof(::mqas::tools::proto::p2p::NotifyP2PServerReady)},
+        {247, 256, -1, sizeof(::mqas::tools::proto::p2p::NotifyPeerWantConnect)},
+        {257, 269, -1, sizeof(::mqas::tools::proto::p2p::ReqSubmitRecvPeerKeyCode)},
 };
 static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::mqas::tools::proto::p2p::_PeerData_default_instance_._instance,
@@ -891,52 +907,54 @@ const char descriptor_table_protodef_p2p_2eproto[] ABSL_ATTRIBUTE_SECTION_VARIAB
     " \001(\r\022\023\n\013verify_code\030\003 \001(\r\022\022\n\nsend_times\030"
     "\004 \001(\r\022\022\n\nsend_delay\030\005 \001(\r\022\020\n\010ip_index\030\006 "
     "\001(\r\022!\n\024use_non_lobby_socket\030\007 \001(\010H\000\210\001\001B\027"
-    "\n\025_use_non_lobby_socket\"\300\001\n\016ReqConnectPe"
+    "\n\025_use_non_lobby_socket\"\327\001\n\016ReqConnectPe"
     "er\022\017\n\007peer_id\030\001 \001(\r\0228\n\007ip_list\030\002 \001(\0132\".m"
     "qas.tools.proto.p2p.ClientIpListH\000\210\001\001\022\024\n"
     "\014auth_version\030\003 \001(\r\022A\n\021server_preference"
     "\030\004 \001(\0162&.mqas.tools.proto.p2p.ServerPref"
-    "erenceB\n\n\010_ip_list\"\331\001\n\030ReqRespondPeerReq"
-    "Connect\022\017\n\007peer_id\030\001 \001(\r\022\r\n\005agree\030\002 \001(\010\022"
-    "8\n\007ip_list\030\003 \001(\0132\".mqas.tools.proto.p2p."
-    "ClientIpListH\000\210\001\001\022\024\n\014auth_version\030\004 \001(\r\022"
-    "A\n\021server_preference\030\005 \001(\0162&.mqas.tools."
-    "proto.p2p.ServerPreferenceB\n\n\010_ip_list\"Q"
-    "\n\022RespondConnectPeer\022\017\n\007peer_id\030\001 \001(\r\022*\n"
-    "\003ret\030\002 \001(\0162\035.mqas.tools.proto.p2p.RetCod"
-    "e\"e\n\025NotifyConnectPeerData\022\017\n\007peer_id\030\001 "
-    "\001(\r\022;\n\014connect_data\030\002 \001(\0132%.mqas.tools.p"
-    "roto.p2p.ConnectPeerData\"\240\005\n\023NotifyConne"
-    "ctResult\022*\n\003ret\030\001 \001(\0162\035.mqas.tools.proto"
-    ".p2p.RetCode\022\017\n\007peer_id\030\002 \001(\r\022\021\n\tis_serv"
-    "er\030\005 \001(\010\0228\n\014verify_token\030\n \001(\0132\035.mqas.to"
-    "ols.proto.common.UUIDH\000\210\001\001\0225\n\tpeer_addr\030"
-    "\006 \001(\0132\035.mqas.tools.proto.p2p.AddressH\001\210\001"
-    "\001\022\023\n\006reason\030\003 \001(\tH\002\210\001\001\0223\n\007address\030\004 \001(\0132"
-    "\035.mqas.tools.proto.p2p.AddressH\003\210\001\001\0226\n\nr"
-    "elay_addr\030\007 \001(\0132\035.mqas.tools.proto.p2p.A"
-    "ddressH\004\210\001\001\022\026\n\tuse_relay\030\010 \001(\010H\005\210\001\001\022\030\n\013r"
-    "elay_token\030\t \001(\014H\006\210\001\001\022\024\n\014psk_identity\030\013 "
-    "\001(\014\022\022\n\npsk_secret\030\014 \001(\014\022\030\n\020psk_issued_at"
-    "_ms\030\r \001(\004\022\031\n\021psk_expires_at_ms\030\016 \001(\004\022\026\n\016"
-    "negotiation_id\030\017 \001(\014\022!\n\024use_non_lobby_so"
-    "cket\030\020 \001(\010H\007\210\001\001B\017\n\r_verify_tokenB\014\n\n_pee"
-    "r_addrB\t\n\007_reasonB\n\n\010_addressB\r\n\013_relay_"
-    "addrB\014\n\n_use_relayB\016\n\014_relay_tokenB\027\n\025_u"
-    "se_non_lobby_socket\"<\n\021ReqP2PServerReady"
+    "erence\022\025\n\rrelay_capable\030\005 \001(\010B\n\n\010_ip_lis"
+    "t\"\360\001\n\030ReqRespondPeerReqConnect\022\017\n\007peer_i"
+    "d\030\001 \001(\r\022\r\n\005agree\030\002 \001(\010\0228\n\007ip_list\030\003 \001(\0132"
+    "\".mqas.tools.proto.p2p.ClientIpListH\000\210\001\001"
+    "\022\024\n\014auth_version\030\004 \001(\r\022A\n\021server_prefere"
+    "nce\030\005 \001(\0162&.mqas.tools.proto.p2p.ServerP"
+    "reference\022\025\n\rrelay_capable\030\006 \001(\010B\n\n\010_ip_"
+    "list\"Q\n\022RespondConnectPeer\022\017\n\007peer_id\030\001 "
+    "\001(\r\022*\n\003ret\030\002 \001(\0162\035.mqas.tools.proto.p2p."
+    "RetCode\"e\n\025NotifyConnectPeerData\022\017\n\007peer"
+    "_id\030\001 \001(\r\022;\n\014connect_data\030\002 \001(\0132%.mqas.t"
+    "ools.proto.p2p.ConnectPeerData\"\321\005\n\023Notif"
+    "yConnectResult\022*\n\003ret\030\001 \001(\0162\035.mqas.tools"
+    ".proto.p2p.RetCode\022\017\n\007peer_id\030\002 \001(\r\022\021\n\ti"
+    "s_server\030\005 \001(\010\0228\n\014verify_token\030\n \001(\0132\035.m"
+    "qas.tools.proto.common.UUIDH\000\210\001\001\0225\n\tpeer"
+    "_addr\030\006 \001(\0132\035.mqas.tools.proto.p2p.Addre"
+    "ssH\001\210\001\001\022\023\n\006reason\030\003 \001(\tH\002\210\001\001\0223\n\007address\030"
+    "\004 \001(\0132\035.mqas.tools.proto.p2p.AddressH\003\210\001"
+    "\001\0226\n\nrelay_addr\030\007 \001(\0132\035.mqas.tools.proto"
+    ".p2p.AddressH\004\210\001\001\022\026\n\tuse_relay\030\010 \001(\010H\005\210\001"
+    "\001\022\030\n\013relay_token\030\t \001(\014H\006\210\001\001\022\024\n\014psk_ident"
+    "ity\030\013 \001(\014\022\022\n\npsk_secret\030\014 \001(\014\022\030\n\020psk_iss"
+    "ued_at_ms\030\r \001(\004\022\031\n\021psk_expires_at_ms\030\016 \001"
+    "(\004\022\026\n\016negotiation_id\030\017 \001(\014\022!\n\024use_non_lo"
+    "bby_socket\030\020 \001(\010H\007\210\001\001\022\024\n\014relay_ticket\030\021 "
+    "\001(\014\022\031\n\021relay_cert_sha256\030\022 \001(\tB\017\n\r_verif"
+    "y_tokenB\014\n\n_peer_addrB\t\n\007_reasonB\n\n\010_add"
+    "ressB\r\n\013_relay_addrB\014\n\n_use_relayB\016\n\014_re"
+    "lay_tokenB\027\n\025_use_non_lobby_socket\"<\n\021Re"
+    "qP2PServerReady\022\017\n\007peer_id\030\001 \001(\r\022\026\n\016nego"
+    "tiation_id\030\002 \001(\014\"\?\n\024NotifyP2PServerReady"
     "\022\017\n\007peer_id\030\001 \001(\r\022\026\n\016negotiation_id\030\002 \001("
-    "\014\"\?\n\024NotifyP2PServerReady\022\017\n\007peer_id\030\001 \001"
-    "(\r\022\026\n\016negotiation_id\030\002 \001(\014\"E\n\025NotifyPeer"
-    "WantConnect\022,\n\004peer\030\001 \001(\0132\036.mqas.tools.p"
-    "roto.p2p.PeerData\"\204\001\n\030ReqSubmitRecvPeerK"
-    "eyCode\022\017\n\007peer_id\030\001 \001(\r\022\023\n\013verify_code\030\002"
-    " \001(\r\022\020\n\010ip_index\030\003 \001(\r\0220\n\tpeer_addr\030\004 \001("
-    "\0132\035.mqas.tools.proto.p2p.Address*T\n\007RetC"
-    "ode\022\006\n\002ok\020\000\022\022\n\016already_exists\020\001\022\016\n\nnot_e"
-    "xists\020\002\022\021\n\rpeer_rejected\020\003\022\n\n\006failed\020\004*W"
-    "\n\020ServerPreference\022\030\n\024SERVER_NO_PREFEREN"
-    "CE\020\000\022\024\n\020SERVER_VOLUNTEER\020\001\022\023\n\017SERVER_REU"
-    "SABLE\020\002b\006proto3"
+    "\014\"E\n\025NotifyPeerWantConnect\022,\n\004peer\030\001 \001(\013"
+    "2\036.mqas.tools.proto.p2p.PeerData\"\204\001\n\030Req"
+    "SubmitRecvPeerKeyCode\022\017\n\007peer_id\030\001 \001(\r\022\023"
+    "\n\013verify_code\030\002 \001(\r\022\020\n\010ip_index\030\003 \001(\r\0220\n"
+    "\tpeer_addr\030\004 \001(\0132\035.mqas.tools.proto.p2p."
+    "Address*T\n\007RetCode\022\006\n\002ok\020\000\022\022\n\016already_ex"
+    "ists\020\001\022\016\n\nnot_exists\020\002\022\021\n\rpeer_rejected\020"
+    "\003\022\n\n\006failed\020\004*W\n\020ServerPreference\022\030\n\024SER"
+    "VER_NO_PREFERENCE\020\000\022\024\n\020SERVER_VOLUNTEER\020"
+    "\001\022\023\n\017SERVER_REUSABLE\020\002b\006proto3"
 };
 static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
     descriptor_table_p2p_2eproto_deps[1] = {
@@ -946,7 +964,7 @@ static ::absl::once_flag descriptor_table_p2p_2eproto_once;
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_p2p_2eproto = {
     false,
     false,
-    2495,
+    2590,
     descriptor_table_protodef_p2p_2eproto,
     "p2p.proto",
     &descriptor_table_p2p_2eproto_once,
@@ -3625,9 +3643,9 @@ ReqConnectPeer::ReqConnectPeer(
                offsetof(Impl_, peer_id_),
            reinterpret_cast<const char *>(&from._impl_) +
                offsetof(Impl_, peer_id_),
-           offsetof(Impl_, server_preference_) -
+           offsetof(Impl_, relay_capable_) -
                offsetof(Impl_, peer_id_) +
-               sizeof(Impl_::server_preference_));
+               sizeof(Impl_::relay_capable_));
 
   // @@protoc_insertion_point(copy_constructor:mqas.tools.proto.p2p.ReqConnectPeer)
 }
@@ -3641,9 +3659,9 @@ inline void ReqConnectPeer::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
   ::memset(reinterpret_cast<char *>(&_impl_) +
                offsetof(Impl_, ip_list_),
            0,
-           offsetof(Impl_, server_preference_) -
+           offsetof(Impl_, relay_capable_) -
                offsetof(Impl_, ip_list_) +
-               sizeof(Impl_::server_preference_));
+               sizeof(Impl_::relay_capable_));
 }
 ReqConnectPeer::~ReqConnectPeer() {
   // @@protoc_insertion_point(destructor:mqas.tools.proto.p2p.ReqConnectPeer)
@@ -3699,16 +3717,16 @@ const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL ReqConnectPeer::
   return ReqConnectPeer_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<2, 4, 1, 0, 2>
+const ::_pbi::TcParseTable<3, 5, 1, 0, 2>
 ReqConnectPeer::_table_ = {
   {
     PROTOBUF_FIELD_OFFSET(ReqConnectPeer, _impl_._has_bits_),
     0, // no _extensions_
-    4, 24,  // max_field_number, fast_idx_mask
+    5, 56,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294967280,  // skipmap
+    4294967264,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    4,  // num_field_entries
+    5,  // num_field_entries
     1,  // num_aux_entries
     offsetof(decltype(_table_), aux_entries),
     ReqConnectPeer_class_data_.base(),
@@ -3718,9 +3736,7 @@ ReqConnectPeer::_table_ = {
     ::_pbi::TcParser::GetTable<::mqas::tools::proto::p2p::ReqConnectPeer>(),  // to_prefetch
     #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
   }, {{
-    // .mqas.tools.proto.p2p.ServerPreference server_preference = 4;
-    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ReqConnectPeer, _impl_.server_preference_), 3>(),
-     {32, 3, 0, PROTOBUF_FIELD_OFFSET(ReqConnectPeer, _impl_.server_preference_)}},
+    {::_pbi::TcParser::MiniParse, {}},
     // uint32 peer_id = 1;
     {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ReqConnectPeer, _impl_.peer_id_), 1>(),
      {8, 1, 0, PROTOBUF_FIELD_OFFSET(ReqConnectPeer, _impl_.peer_id_)}},
@@ -3730,6 +3746,14 @@ ReqConnectPeer::_table_ = {
     // uint32 auth_version = 3;
     {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ReqConnectPeer, _impl_.auth_version_), 2>(),
      {24, 2, 0, PROTOBUF_FIELD_OFFSET(ReqConnectPeer, _impl_.auth_version_)}},
+    // .mqas.tools.proto.p2p.ServerPreference server_preference = 4;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ReqConnectPeer, _impl_.server_preference_), 3>(),
+     {32, 3, 0, PROTOBUF_FIELD_OFFSET(ReqConnectPeer, _impl_.server_preference_)}},
+    // bool relay_capable = 5;
+    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(ReqConnectPeer, _impl_.relay_capable_), 4>(),
+     {40, 4, 0, PROTOBUF_FIELD_OFFSET(ReqConnectPeer, _impl_.relay_capable_)}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
   }}, {{
     65535, 65535
   }}, {{
@@ -3745,6 +3769,9 @@ ReqConnectPeer::_table_ = {
     // .mqas.tools.proto.p2p.ServerPreference server_preference = 4;
     {PROTOBUF_FIELD_OFFSET(ReqConnectPeer, _impl_.server_preference_), _Internal::kHasBitsOffset + 3, 0,
     (0 | ::_fl::kFcOptional | ::_fl::kOpenEnum)},
+    // bool relay_capable = 5;
+    {PROTOBUF_FIELD_OFFSET(ReqConnectPeer, _impl_.relay_capable_), _Internal::kHasBitsOffset + 4, 0,
+    (0 | ::_fl::kFcOptional | ::_fl::kBool)},
   }},
   {{
       {::_pbi::TcParser::GetTable<::mqas::tools::proto::p2p::ClientIpList>()},
@@ -3764,10 +3791,10 @@ PROTOBUF_NOINLINE void ReqConnectPeer::Clear() {
     ABSL_DCHECK(_impl_.ip_list_ != nullptr);
     _impl_.ip_list_->Clear();
   }
-  if ((cached_has_bits & 0x0000000eu) != 0) {
+  if ((cached_has_bits & 0x0000001eu) != 0) {
     ::memset(&_impl_.peer_id_, 0, static_cast<::size_t>(
-        reinterpret_cast<char*>(&_impl_.server_preference_) -
-        reinterpret_cast<char*>(&_impl_.peer_id_)) + sizeof(_impl_.server_preference_));
+        reinterpret_cast<char*>(&_impl_.relay_capable_) -
+        reinterpret_cast<char*>(&_impl_.peer_id_)) + sizeof(_impl_.relay_capable_));
   }
   _impl_._has_bits_.Clear();
   _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
@@ -3823,6 +3850,15 @@ PROTOBUF_NOINLINE void ReqConnectPeer::Clear() {
     }
   }
 
+  // bool relay_capable = 5;
+  if ((cached_has_bits & 0x00000010u) != 0) {
+    if (this_._internal_relay_capable() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteBoolToArray(
+          5, this_._internal_relay_capable(), target);
+    }
+  }
+
   if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
     target =
         ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
@@ -3848,7 +3884,7 @@ PROTOBUF_NOINLINE void ReqConnectPeer::Clear() {
 
   ::_pbi::Prefetch5LinesFrom7Lines(&this_);
   cached_has_bits = this_._impl_._has_bits_[0];
-  if ((cached_has_bits & 0x0000000fu) != 0) {
+  if ((cached_has_bits & 0x0000001fu) != 0) {
     // optional .mqas.tools.proto.p2p.ClientIpList ip_list = 2;
     if ((cached_has_bits & 0x00000001u) != 0) {
       total_size += 1 +
@@ -3875,6 +3911,12 @@ PROTOBUF_NOINLINE void ReqConnectPeer::Clear() {
                       ::_pbi::WireFormatLite::EnumSize(this_._internal_server_preference());
       }
     }
+    // bool relay_capable = 5;
+    if ((cached_has_bits & 0x00000010u) != 0) {
+      if (this_._internal_relay_capable() != 0) {
+        total_size += 2;
+      }
+    }
   }
   return this_.MaybeComputeUnknownFieldsSize(total_size,
                                              &this_._impl_._cached_size_);
@@ -3890,7 +3932,7 @@ void ReqConnectPeer::MergeImpl(::google::protobuf::MessageLite& to_msg, const ::
   (void) cached_has_bits;
 
   cached_has_bits = from._impl_._has_bits_[0];
-  if ((cached_has_bits & 0x0000000fu) != 0) {
+  if ((cached_has_bits & 0x0000001fu) != 0) {
     if ((cached_has_bits & 0x00000001u) != 0) {
       ABSL_DCHECK(from._impl_.ip_list_ != nullptr);
       if (_this->_impl_.ip_list_ == nullptr) {
@@ -3914,6 +3956,11 @@ void ReqConnectPeer::MergeImpl(::google::protobuf::MessageLite& to_msg, const ::
         _this->_impl_.server_preference_ = from._impl_.server_preference_;
       }
     }
+    if ((cached_has_bits & 0x00000010u) != 0) {
+      if (from._internal_relay_capable() != 0) {
+        _this->_impl_.relay_capable_ = from._impl_.relay_capable_;
+      }
+    }
   }
   _this->_impl_._has_bits_[0] |= cached_has_bits;
   _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(from._internal_metadata_);
@@ -3932,8 +3979,8 @@ void ReqConnectPeer::InternalSwap(ReqConnectPeer* PROTOBUF_RESTRICT PROTOBUF_NON
   _internal_metadata_.InternalSwap(&other->_internal_metadata_);
   swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
   ::google::protobuf::internal::memswap<
-      PROTOBUF_FIELD_OFFSET(ReqConnectPeer, _impl_.server_preference_)
-      + sizeof(ReqConnectPeer::_impl_.server_preference_)
+      PROTOBUF_FIELD_OFFSET(ReqConnectPeer, _impl_.relay_capable_)
+      + sizeof(ReqConnectPeer::_impl_.relay_capable_)
       - PROTOBUF_FIELD_OFFSET(ReqConnectPeer, _impl_.ip_list_)>(
           reinterpret_cast<char*>(&_impl_.ip_list_),
           reinterpret_cast<char*>(&other->_impl_.ip_list_));
@@ -4063,16 +4110,16 @@ const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL ReqRespondPeerRe
   return ReqRespondPeerReqConnect_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<3, 5, 1, 0, 2>
+const ::_pbi::TcParseTable<3, 6, 1, 0, 2>
 ReqRespondPeerReqConnect::_table_ = {
   {
     PROTOBUF_FIELD_OFFSET(ReqRespondPeerReqConnect, _impl_._has_bits_),
     0, // no _extensions_
-    5, 56,  // max_field_number, fast_idx_mask
+    6, 56,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294967264,  // skipmap
+    4294967232,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    5,  // num_field_entries
+    6,  // num_field_entries
     1,  // num_aux_entries
     offsetof(decltype(_table_), aux_entries),
     ReqRespondPeerReqConnect_class_data_.base(),
@@ -4087,18 +4134,20 @@ ReqRespondPeerReqConnect::_table_ = {
     {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ReqRespondPeerReqConnect, _impl_.peer_id_), 1>(),
      {8, 1, 0, PROTOBUF_FIELD_OFFSET(ReqRespondPeerReqConnect, _impl_.peer_id_)}},
     // bool agree = 2;
-    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(ReqRespondPeerReqConnect, _impl_.agree_), 2>(),
-     {16, 2, 0, PROTOBUF_FIELD_OFFSET(ReqRespondPeerReqConnect, _impl_.agree_)}},
+    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(ReqRespondPeerReqConnect, _impl_.agree_), 3>(),
+     {16, 3, 0, PROTOBUF_FIELD_OFFSET(ReqRespondPeerReqConnect, _impl_.agree_)}},
     // optional .mqas.tools.proto.p2p.ClientIpList ip_list = 3;
     {::_pbi::TcParser::FastMtS1,
      {26, 0, 0, PROTOBUF_FIELD_OFFSET(ReqRespondPeerReqConnect, _impl_.ip_list_)}},
     // uint32 auth_version = 4;
-    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ReqRespondPeerReqConnect, _impl_.auth_version_), 3>(),
-     {32, 3, 0, PROTOBUF_FIELD_OFFSET(ReqRespondPeerReqConnect, _impl_.auth_version_)}},
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ReqRespondPeerReqConnect, _impl_.auth_version_), 2>(),
+     {32, 2, 0, PROTOBUF_FIELD_OFFSET(ReqRespondPeerReqConnect, _impl_.auth_version_)}},
     // .mqas.tools.proto.p2p.ServerPreference server_preference = 5;
-    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ReqRespondPeerReqConnect, _impl_.server_preference_), 4>(),
-     {40, 4, 0, PROTOBUF_FIELD_OFFSET(ReqRespondPeerReqConnect, _impl_.server_preference_)}},
-    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ReqRespondPeerReqConnect, _impl_.server_preference_), 5>(),
+     {40, 5, 0, PROTOBUF_FIELD_OFFSET(ReqRespondPeerReqConnect, _impl_.server_preference_)}},
+    // bool relay_capable = 6;
+    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(ReqRespondPeerReqConnect, _impl_.relay_capable_), 4>(),
+     {48, 4, 0, PROTOBUF_FIELD_OFFSET(ReqRespondPeerReqConnect, _impl_.relay_capable_)}},
     {::_pbi::TcParser::MiniParse, {}},
   }}, {{
     65535, 65535
@@ -4107,17 +4156,20 @@ ReqRespondPeerReqConnect::_table_ = {
     {PROTOBUF_FIELD_OFFSET(ReqRespondPeerReqConnect, _impl_.peer_id_), _Internal::kHasBitsOffset + 1, 0,
     (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
     // bool agree = 2;
-    {PROTOBUF_FIELD_OFFSET(ReqRespondPeerReqConnect, _impl_.agree_), _Internal::kHasBitsOffset + 2, 0,
+    {PROTOBUF_FIELD_OFFSET(ReqRespondPeerReqConnect, _impl_.agree_), _Internal::kHasBitsOffset + 3, 0,
     (0 | ::_fl::kFcOptional | ::_fl::kBool)},
     // optional .mqas.tools.proto.p2p.ClientIpList ip_list = 3;
     {PROTOBUF_FIELD_OFFSET(ReqRespondPeerReqConnect, _impl_.ip_list_), _Internal::kHasBitsOffset + 0, 0,
     (0 | ::_fl::kFcOptional | ::_fl::kMessage | ::_fl::kTvTable)},
     // uint32 auth_version = 4;
-    {PROTOBUF_FIELD_OFFSET(ReqRespondPeerReqConnect, _impl_.auth_version_), _Internal::kHasBitsOffset + 3, 0,
+    {PROTOBUF_FIELD_OFFSET(ReqRespondPeerReqConnect, _impl_.auth_version_), _Internal::kHasBitsOffset + 2, 0,
     (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
     // .mqas.tools.proto.p2p.ServerPreference server_preference = 5;
-    {PROTOBUF_FIELD_OFFSET(ReqRespondPeerReqConnect, _impl_.server_preference_), _Internal::kHasBitsOffset + 4, 0,
+    {PROTOBUF_FIELD_OFFSET(ReqRespondPeerReqConnect, _impl_.server_preference_), _Internal::kHasBitsOffset + 5, 0,
     (0 | ::_fl::kFcOptional | ::_fl::kOpenEnum)},
+    // bool relay_capable = 6;
+    {PROTOBUF_FIELD_OFFSET(ReqRespondPeerReqConnect, _impl_.relay_capable_), _Internal::kHasBitsOffset + 4, 0,
+    (0 | ::_fl::kFcOptional | ::_fl::kBool)},
   }},
   {{
       {::_pbi::TcParser::GetTable<::mqas::tools::proto::p2p::ClientIpList>()},
@@ -4137,7 +4189,7 @@ PROTOBUF_NOINLINE void ReqRespondPeerReqConnect::Clear() {
     ABSL_DCHECK(_impl_.ip_list_ != nullptr);
     _impl_.ip_list_->Clear();
   }
-  if ((cached_has_bits & 0x0000001eu) != 0) {
+  if ((cached_has_bits & 0x0000003eu) != 0) {
     ::memset(&_impl_.peer_id_, 0, static_cast<::size_t>(
         reinterpret_cast<char*>(&_impl_.server_preference_) -
         reinterpret_cast<char*>(&_impl_.peer_id_)) + sizeof(_impl_.server_preference_));
@@ -4171,7 +4223,7 @@ PROTOBUF_NOINLINE void ReqRespondPeerReqConnect::Clear() {
   }
 
   // bool agree = 2;
-  if ((this_._impl_._has_bits_[0] & 0x00000004u) != 0) {
+  if ((this_._impl_._has_bits_[0] & 0x00000008u) != 0) {
     if (this_._internal_agree() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteBoolToArray(
@@ -4188,7 +4240,7 @@ PROTOBUF_NOINLINE void ReqRespondPeerReqConnect::Clear() {
   }
 
   // uint32 auth_version = 4;
-  if ((cached_has_bits & 0x00000008u) != 0) {
+  if ((cached_has_bits & 0x00000004u) != 0) {
     if (this_._internal_auth_version() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -4197,11 +4249,20 @@ PROTOBUF_NOINLINE void ReqRespondPeerReqConnect::Clear() {
   }
 
   // .mqas.tools.proto.p2p.ServerPreference server_preference = 5;
-  if ((cached_has_bits & 0x00000010u) != 0) {
+  if ((cached_has_bits & 0x00000020u) != 0) {
     if (this_._internal_server_preference() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteEnumToArray(
           5, this_._internal_server_preference(), target);
+    }
+  }
+
+  // bool relay_capable = 6;
+  if ((cached_has_bits & 0x00000010u) != 0) {
+    if (this_._internal_relay_capable() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteBoolToArray(
+          6, this_._internal_relay_capable(), target);
     }
   }
 
@@ -4230,7 +4291,7 @@ PROTOBUF_NOINLINE void ReqRespondPeerReqConnect::Clear() {
 
   ::_pbi::Prefetch5LinesFrom7Lines(&this_);
   cached_has_bits = this_._impl_._has_bits_[0];
-  if ((cached_has_bits & 0x0000001fu) != 0) {
+  if ((cached_has_bits & 0x0000003fu) != 0) {
     // optional .mqas.tools.proto.p2p.ClientIpList ip_list = 3;
     if ((cached_has_bits & 0x00000001u) != 0) {
       total_size += 1 +
@@ -4243,21 +4304,27 @@ PROTOBUF_NOINLINE void ReqRespondPeerReqConnect::Clear() {
             this_._internal_peer_id());
       }
     }
-    // bool agree = 2;
-    if ((cached_has_bits & 0x00000004u) != 0) {
-      if (this_._internal_agree() != 0) {
-        total_size += 2;
-      }
-    }
     // uint32 auth_version = 4;
-    if ((cached_has_bits & 0x00000008u) != 0) {
+    if ((cached_has_bits & 0x00000004u) != 0) {
       if (this_._internal_auth_version() != 0) {
         total_size += ::_pbi::WireFormatLite::UInt32SizePlusOne(
             this_._internal_auth_version());
       }
     }
-    // .mqas.tools.proto.p2p.ServerPreference server_preference = 5;
+    // bool agree = 2;
+    if ((cached_has_bits & 0x00000008u) != 0) {
+      if (this_._internal_agree() != 0) {
+        total_size += 2;
+      }
+    }
+    // bool relay_capable = 6;
     if ((cached_has_bits & 0x00000010u) != 0) {
+      if (this_._internal_relay_capable() != 0) {
+        total_size += 2;
+      }
+    }
+    // .mqas.tools.proto.p2p.ServerPreference server_preference = 5;
+    if ((cached_has_bits & 0x00000020u) != 0) {
       if (this_._internal_server_preference() != 0) {
         total_size += 1 +
                       ::_pbi::WireFormatLite::EnumSize(this_._internal_server_preference());
@@ -4278,7 +4345,7 @@ void ReqRespondPeerReqConnect::MergeImpl(::google::protobuf::MessageLite& to_msg
   (void) cached_has_bits;
 
   cached_has_bits = from._impl_._has_bits_[0];
-  if ((cached_has_bits & 0x0000001fu) != 0) {
+  if ((cached_has_bits & 0x0000003fu) != 0) {
     if ((cached_has_bits & 0x00000001u) != 0) {
       ABSL_DCHECK(from._impl_.ip_list_ != nullptr);
       if (_this->_impl_.ip_list_ == nullptr) {
@@ -4293,16 +4360,21 @@ void ReqRespondPeerReqConnect::MergeImpl(::google::protobuf::MessageLite& to_msg
       }
     }
     if ((cached_has_bits & 0x00000004u) != 0) {
-      if (from._internal_agree() != 0) {
-        _this->_impl_.agree_ = from._impl_.agree_;
-      }
-    }
-    if ((cached_has_bits & 0x00000008u) != 0) {
       if (from._internal_auth_version() != 0) {
         _this->_impl_.auth_version_ = from._impl_.auth_version_;
       }
     }
+    if ((cached_has_bits & 0x00000008u) != 0) {
+      if (from._internal_agree() != 0) {
+        _this->_impl_.agree_ = from._impl_.agree_;
+      }
+    }
     if ((cached_has_bits & 0x00000010u) != 0) {
+      if (from._internal_relay_capable() != 0) {
+        _this->_impl_.relay_capable_ = from._impl_.relay_capable_;
+      }
+    }
+    if ((cached_has_bits & 0x00000020u) != 0) {
       if (from._internal_server_preference() != 0) {
         _this->_impl_.server_preference_ = from._impl_.server_preference_;
       }
@@ -4927,7 +4999,7 @@ class NotifyConnectResult::_Internal {
 void NotifyConnectResult::clear_verify_token() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (_impl_.verify_token_ != nullptr) _impl_.verify_token_->Clear();
-  _impl_._has_bits_[0] &= ~0x00000100u;
+  _impl_._has_bits_[0] &= ~0x00000400u;
 }
 NotifyConnectResult::NotifyConnectResult(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
 #if defined(PROTOBUF_CUSTOM_VTABLE)
@@ -4948,7 +5020,9 @@ PROTOBUF_NDEBUG_INLINE NotifyConnectResult::Impl_::Impl_(
         relay_token_(arena, from.relay_token_),
         psk_identity_(arena, from.psk_identity_),
         psk_secret_(arena, from.psk_secret_),
-        negotiation_id_(arena, from.negotiation_id_) {}
+        negotiation_id_(arena, from.negotiation_id_),
+        relay_ticket_(arena, from.relay_ticket_),
+        relay_cert_sha256_(arena, from.relay_cert_sha256_) {}
 
 NotifyConnectResult::NotifyConnectResult(
     ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
@@ -4964,16 +5038,16 @@ NotifyConnectResult::NotifyConnectResult(
       from._internal_metadata_);
   new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
   ::uint32_t cached_has_bits = _impl_._has_bits_[0];
-  _impl_.address_ = ((cached_has_bits & 0x00000020u) != 0)
+  _impl_.address_ = ((cached_has_bits & 0x00000080u) != 0)
                 ? ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.address_)
                 : nullptr;
-  _impl_.peer_addr_ = ((cached_has_bits & 0x00000040u) != 0)
+  _impl_.peer_addr_ = ((cached_has_bits & 0x00000100u) != 0)
                 ? ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.peer_addr_)
                 : nullptr;
-  _impl_.relay_addr_ = ((cached_has_bits & 0x00000080u) != 0)
+  _impl_.relay_addr_ = ((cached_has_bits & 0x00000200u) != 0)
                 ? ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.relay_addr_)
                 : nullptr;
-  _impl_.verify_token_ = ((cached_has_bits & 0x00000100u) != 0)
+  _impl_.verify_token_ = ((cached_has_bits & 0x00000400u) != 0)
                 ? ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.verify_token_)
                 : nullptr;
   ::memcpy(reinterpret_cast<char *>(&_impl_) +
@@ -4994,7 +5068,9 @@ PROTOBUF_NDEBUG_INLINE NotifyConnectResult::Impl_::Impl_(
         relay_token_(arena),
         psk_identity_(arena),
         psk_secret_(arena),
-        negotiation_id_(arena) {}
+        negotiation_id_(arena),
+        relay_ticket_(arena),
+        relay_cert_sha256_(arena) {}
 
 inline void NotifyConnectResult::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
   new (&_impl_) Impl_(internal_visibility(), arena);
@@ -5018,6 +5094,8 @@ inline void NotifyConnectResult::SharedDtor(MessageLite& self) {
   this_._impl_.psk_identity_.Destroy();
   this_._impl_.psk_secret_.Destroy();
   this_._impl_.negotiation_id_.Destroy();
+  this_._impl_.relay_ticket_.Destroy();
+  this_._impl_.relay_cert_sha256_.Destroy();
   delete this_._impl_.address_;
   delete this_._impl_.peer_addr_;
   delete this_._impl_.relay_addr_;
@@ -5067,16 +5145,16 @@ const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL NotifyConnectRes
   return NotifyConnectResult_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<4, 16, 4, 71, 2>
+const ::_pbi::TcParseTable<5, 18, 4, 88, 2>
 NotifyConnectResult::_table_ = {
   {
     PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_._has_bits_),
     0, // no _extensions_
-    16, 120,  // max_field_number, fast_idx_mask
+    18, 248,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294901760,  // skipmap
+    4294705152,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    16,  // num_field_entries
+    18,  // num_field_entries
     4,  // num_aux_entries
     offsetof(decltype(_table_), aux_entries),
     NotifyConnectResult_class_data_.base(),
@@ -5086,39 +5164,37 @@ NotifyConnectResult::_table_ = {
     ::_pbi::TcParser::GetTable<::mqas::tools::proto::p2p::NotifyConnectResult>(),  // to_prefetch
     #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
   }, {{
-    // optional bool use_non_lobby_socket = 16;
-    {::_pbi::TcParser::FastV8S2,
-     {384, 15, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.use_non_lobby_socket_)}},
+    {::_pbi::TcParser::MiniParse, {}},
     // .mqas.tools.proto.p2p.RetCode ret = 1;
-    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(NotifyConnectResult, _impl_.ret_), 9>(),
-     {8, 9, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.ret_)}},
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(NotifyConnectResult, _impl_.ret_), 11>(),
+     {8, 11, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.ret_)}},
     // uint32 peer_id = 2;
-    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(NotifyConnectResult, _impl_.peer_id_), 10>(),
-     {16, 10, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.peer_id_)}},
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(NotifyConnectResult, _impl_.peer_id_), 12>(),
+     {16, 12, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.peer_id_)}},
     // optional string reason = 3;
     {::_pbi::TcParser::FastUS1,
      {26, 0, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.reason_)}},
     // optional .mqas.tools.proto.p2p.Address address = 4;
     {::_pbi::TcParser::FastMtS1,
-     {34, 5, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.address_)}},
+     {34, 7, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.address_)}},
     // bool is_server = 5;
-    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(NotifyConnectResult, _impl_.is_server_), 13>(),
-     {40, 13, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.is_server_)}},
+    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(NotifyConnectResult, _impl_.is_server_), 15>(),
+     {40, 15, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.is_server_)}},
     // optional .mqas.tools.proto.p2p.Address peer_addr = 6;
     {::_pbi::TcParser::FastMtS1,
-     {50, 6, 1, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.peer_addr_)}},
+     {50, 8, 1, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.peer_addr_)}},
     // optional .mqas.tools.proto.p2p.Address relay_addr = 7;
     {::_pbi::TcParser::FastMtS1,
-     {58, 7, 2, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.relay_addr_)}},
+     {58, 9, 2, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.relay_addr_)}},
     // optional bool use_relay = 8;
-    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(NotifyConnectResult, _impl_.use_relay_), 14>(),
-     {64, 14, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.use_relay_)}},
+    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(NotifyConnectResult, _impl_.use_relay_), 16>(),
+     {64, 16, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.use_relay_)}},
     // optional bytes relay_token = 9;
     {::_pbi::TcParser::FastBS1,
      {74, 1, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.relay_token_)}},
     // optional .mqas.tools.proto.common.UUID verify_token = 10;
     {::_pbi::TcParser::FastMtS1,
-     {82, 8, 3, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.verify_token_)}},
+     {82, 10, 3, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.verify_token_)}},
     // bytes psk_identity = 11;
     {::_pbi::TcParser::FastBS1,
      {90, 2, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.psk_identity_)}},
@@ -5126,46 +5202,68 @@ NotifyConnectResult::_table_ = {
     {::_pbi::TcParser::FastBS1,
      {98, 3, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.psk_secret_)}},
     // uint64 psk_issued_at_ms = 13;
-    {::_pbi::TcParser::SingularVarintNoZag1<::uint64_t, offsetof(NotifyConnectResult, _impl_.psk_issued_at_ms_), 11>(),
-     {104, 11, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.psk_issued_at_ms_)}},
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint64_t, offsetof(NotifyConnectResult, _impl_.psk_issued_at_ms_), 13>(),
+     {104, 13, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.psk_issued_at_ms_)}},
     // uint64 psk_expires_at_ms = 14;
-    {::_pbi::TcParser::SingularVarintNoZag1<::uint64_t, offsetof(NotifyConnectResult, _impl_.psk_expires_at_ms_), 12>(),
-     {112, 12, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.psk_expires_at_ms_)}},
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint64_t, offsetof(NotifyConnectResult, _impl_.psk_expires_at_ms_), 14>(),
+     {112, 14, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.psk_expires_at_ms_)}},
     // bytes negotiation_id = 15;
     {::_pbi::TcParser::FastBS1,
      {122, 4, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.negotiation_id_)}},
+    // optional bool use_non_lobby_socket = 16;
+    {::_pbi::TcParser::FastV8S2,
+     {384, 17, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.use_non_lobby_socket_)}},
+    // bytes relay_ticket = 17;
+    {::_pbi::TcParser::FastBS2,
+     {394, 5, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.relay_ticket_)}},
+    // string relay_cert_sha256 = 18;
+    {::_pbi::TcParser::FastUS2,
+     {402, 6, 0, PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.relay_cert_sha256_)}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
   }}, {{
     65535, 65535
   }}, {{
     // .mqas.tools.proto.p2p.RetCode ret = 1;
-    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.ret_), _Internal::kHasBitsOffset + 9, 0,
+    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.ret_), _Internal::kHasBitsOffset + 11, 0,
     (0 | ::_fl::kFcOptional | ::_fl::kOpenEnum)},
     // uint32 peer_id = 2;
-    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.peer_id_), _Internal::kHasBitsOffset + 10, 0,
+    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.peer_id_), _Internal::kHasBitsOffset + 12, 0,
     (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
     // optional string reason = 3;
     {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.reason_), _Internal::kHasBitsOffset + 0, 0,
     (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
     // optional .mqas.tools.proto.p2p.Address address = 4;
-    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.address_), _Internal::kHasBitsOffset + 5, 0,
+    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.address_), _Internal::kHasBitsOffset + 7, 0,
     (0 | ::_fl::kFcOptional | ::_fl::kMessage | ::_fl::kTvTable)},
     // bool is_server = 5;
-    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.is_server_), _Internal::kHasBitsOffset + 13, 0,
+    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.is_server_), _Internal::kHasBitsOffset + 15, 0,
     (0 | ::_fl::kFcOptional | ::_fl::kBool)},
     // optional .mqas.tools.proto.p2p.Address peer_addr = 6;
-    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.peer_addr_), _Internal::kHasBitsOffset + 6, 1,
+    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.peer_addr_), _Internal::kHasBitsOffset + 8, 1,
     (0 | ::_fl::kFcOptional | ::_fl::kMessage | ::_fl::kTvTable)},
     // optional .mqas.tools.proto.p2p.Address relay_addr = 7;
-    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.relay_addr_), _Internal::kHasBitsOffset + 7, 2,
+    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.relay_addr_), _Internal::kHasBitsOffset + 9, 2,
     (0 | ::_fl::kFcOptional | ::_fl::kMessage | ::_fl::kTvTable)},
     // optional bool use_relay = 8;
-    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.use_relay_), _Internal::kHasBitsOffset + 14, 0,
+    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.use_relay_), _Internal::kHasBitsOffset + 16, 0,
     (0 | ::_fl::kFcOptional | ::_fl::kBool)},
     // optional bytes relay_token = 9;
     {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.relay_token_), _Internal::kHasBitsOffset + 1, 0,
     (0 | ::_fl::kFcOptional | ::_fl::kBytes | ::_fl::kRepAString)},
     // optional .mqas.tools.proto.common.UUID verify_token = 10;
-    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.verify_token_), _Internal::kHasBitsOffset + 8, 3,
+    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.verify_token_), _Internal::kHasBitsOffset + 10, 3,
     (0 | ::_fl::kFcOptional | ::_fl::kMessage | ::_fl::kTvTable)},
     // bytes psk_identity = 11;
     {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.psk_identity_), _Internal::kHasBitsOffset + 2, 0,
@@ -5174,17 +5272,23 @@ NotifyConnectResult::_table_ = {
     {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.psk_secret_), _Internal::kHasBitsOffset + 3, 0,
     (0 | ::_fl::kFcOptional | ::_fl::kBytes | ::_fl::kRepAString)},
     // uint64 psk_issued_at_ms = 13;
-    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.psk_issued_at_ms_), _Internal::kHasBitsOffset + 11, 0,
+    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.psk_issued_at_ms_), _Internal::kHasBitsOffset + 13, 0,
     (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
     // uint64 psk_expires_at_ms = 14;
-    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.psk_expires_at_ms_), _Internal::kHasBitsOffset + 12, 0,
+    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.psk_expires_at_ms_), _Internal::kHasBitsOffset + 14, 0,
     (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
     // bytes negotiation_id = 15;
     {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.negotiation_id_), _Internal::kHasBitsOffset + 4, 0,
     (0 | ::_fl::kFcOptional | ::_fl::kBytes | ::_fl::kRepAString)},
     // optional bool use_non_lobby_socket = 16;
-    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.use_non_lobby_socket_), _Internal::kHasBitsOffset + 15, 0,
+    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.use_non_lobby_socket_), _Internal::kHasBitsOffset + 17, 0,
     (0 | ::_fl::kFcOptional | ::_fl::kBool)},
+    // bytes relay_ticket = 17;
+    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.relay_ticket_), _Internal::kHasBitsOffset + 5, 0,
+    (0 | ::_fl::kFcOptional | ::_fl::kBytes | ::_fl::kRepAString)},
+    // string relay_cert_sha256 = 18;
+    {PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.relay_cert_sha256_), _Internal::kHasBitsOffset + 6, 0,
+    (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
   }},
   {{
       {::_pbi::TcParser::GetTable<::mqas::tools::proto::p2p::Address>()},
@@ -5193,9 +5297,10 @@ NotifyConnectResult::_table_ = {
       {::_pbi::TcParser::GetTable<::mqas::tools::proto::common::UUID>()},
   }},
   {{
-    "\50\0\0\6\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0"
+    "\50\0\0\6\0\0\0\0\0\0\0\0\0\0\0\0\0\0\21\0\0\0\0\0"
     "mqas.tools.proto.p2p.NotifyConnectResult"
     "reason"
+    "relay_cert_sha256"
   }},
 };
 PROTOBUF_NOINLINE void NotifyConnectResult::Clear() {
@@ -5223,26 +5328,39 @@ PROTOBUF_NOINLINE void NotifyConnectResult::Clear() {
       _impl_.negotiation_id_.ClearNonDefaultToEmpty();
     }
     if ((cached_has_bits & 0x00000020u) != 0) {
+      _impl_.relay_ticket_.ClearNonDefaultToEmpty();
+    }
+    if ((cached_has_bits & 0x00000040u) != 0) {
+      _impl_.relay_cert_sha256_.ClearNonDefaultToEmpty();
+    }
+    if ((cached_has_bits & 0x00000080u) != 0) {
       ABSL_DCHECK(_impl_.address_ != nullptr);
       _impl_.address_->Clear();
     }
-    if ((cached_has_bits & 0x00000040u) != 0) {
+  }
+  if ((cached_has_bits & 0x00000700u) != 0) {
+    if ((cached_has_bits & 0x00000100u) != 0) {
       ABSL_DCHECK(_impl_.peer_addr_ != nullptr);
       _impl_.peer_addr_->Clear();
     }
-    if ((cached_has_bits & 0x00000080u) != 0) {
+    if ((cached_has_bits & 0x00000200u) != 0) {
       ABSL_DCHECK(_impl_.relay_addr_ != nullptr);
       _impl_.relay_addr_->Clear();
     }
+    if ((cached_has_bits & 0x00000400u) != 0) {
+      ABSL_DCHECK(_impl_.verify_token_ != nullptr);
+      _impl_.verify_token_->Clear();
+    }
   }
-  if ((cached_has_bits & 0x00000100u) != 0) {
-    ABSL_DCHECK(_impl_.verify_token_ != nullptr);
-    _impl_.verify_token_->Clear();
-  }
-  if ((cached_has_bits & 0x0000fe00u) != 0) {
+  if ((cached_has_bits & 0x0000f800u) != 0) {
     ::memset(&_impl_.ret_, 0, static_cast<::size_t>(
+        reinterpret_cast<char*>(&_impl_.is_server_) -
+        reinterpret_cast<char*>(&_impl_.ret_)) + sizeof(_impl_.is_server_));
+  }
+  if ((cached_has_bits & 0x00030000u) != 0) {
+    ::memset(&_impl_.use_relay_, 0, static_cast<::size_t>(
         reinterpret_cast<char*>(&_impl_.use_non_lobby_socket_) -
-        reinterpret_cast<char*>(&_impl_.ret_)) + sizeof(_impl_.use_non_lobby_socket_));
+        reinterpret_cast<char*>(&_impl_.use_relay_)) + sizeof(_impl_.use_non_lobby_socket_));
   }
   _impl_._has_bits_.Clear();
   _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
@@ -5264,7 +5382,7 @@ PROTOBUF_NOINLINE void NotifyConnectResult::Clear() {
   (void)cached_has_bits;
 
   // .mqas.tools.proto.p2p.RetCode ret = 1;
-  if ((this_._impl_._has_bits_[0] & 0x00000200u) != 0) {
+  if ((this_._impl_._has_bits_[0] & 0x00000800u) != 0) {
     if (this_._internal_ret() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteEnumToArray(
@@ -5273,7 +5391,7 @@ PROTOBUF_NOINLINE void NotifyConnectResult::Clear() {
   }
 
   // uint32 peer_id = 2;
-  if ((this_._impl_._has_bits_[0] & 0x00000400u) != 0) {
+  if ((this_._impl_._has_bits_[0] & 0x00001000u) != 0) {
     if (this_._internal_peer_id() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -5291,14 +5409,14 @@ PROTOBUF_NOINLINE void NotifyConnectResult::Clear() {
   }
 
   // optional .mqas.tools.proto.p2p.Address address = 4;
-  if ((cached_has_bits & 0x00000020u) != 0) {
+  if ((cached_has_bits & 0x00000080u) != 0) {
     target = ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
         4, *this_._impl_.address_, this_._impl_.address_->GetCachedSize(), target,
         stream);
   }
 
   // bool is_server = 5;
-  if ((cached_has_bits & 0x00002000u) != 0) {
+  if ((cached_has_bits & 0x00008000u) != 0) {
     if (this_._internal_is_server() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteBoolToArray(
@@ -5307,21 +5425,21 @@ PROTOBUF_NOINLINE void NotifyConnectResult::Clear() {
   }
 
   // optional .mqas.tools.proto.p2p.Address peer_addr = 6;
-  if ((cached_has_bits & 0x00000040u) != 0) {
+  if ((cached_has_bits & 0x00000100u) != 0) {
     target = ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
         6, *this_._impl_.peer_addr_, this_._impl_.peer_addr_->GetCachedSize(), target,
         stream);
   }
 
   // optional .mqas.tools.proto.p2p.Address relay_addr = 7;
-  if ((cached_has_bits & 0x00000080u) != 0) {
+  if ((cached_has_bits & 0x00000200u) != 0) {
     target = ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
         7, *this_._impl_.relay_addr_, this_._impl_.relay_addr_->GetCachedSize(), target,
         stream);
   }
 
   // optional bool use_relay = 8;
-  if ((cached_has_bits & 0x00004000u) != 0) {
+  if ((cached_has_bits & 0x00010000u) != 0) {
     target = stream->EnsureSpace(target);
     target = ::_pbi::WireFormatLite::WriteBoolToArray(
         8, this_._internal_use_relay(), target);
@@ -5334,7 +5452,7 @@ PROTOBUF_NOINLINE void NotifyConnectResult::Clear() {
   }
 
   // optional .mqas.tools.proto.common.UUID verify_token = 10;
-  if ((cached_has_bits & 0x00000100u) != 0) {
+  if ((cached_has_bits & 0x00000400u) != 0) {
     target = ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
         10, *this_._impl_.verify_token_, this_._impl_.verify_token_->GetCachedSize(), target,
         stream);
@@ -5357,7 +5475,7 @@ PROTOBUF_NOINLINE void NotifyConnectResult::Clear() {
   }
 
   // uint64 psk_issued_at_ms = 13;
-  if ((cached_has_bits & 0x00000800u) != 0) {
+  if ((cached_has_bits & 0x00002000u) != 0) {
     if (this_._internal_psk_issued_at_ms() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -5366,7 +5484,7 @@ PROTOBUF_NOINLINE void NotifyConnectResult::Clear() {
   }
 
   // uint64 psk_expires_at_ms = 14;
-  if ((cached_has_bits & 0x00001000u) != 0) {
+  if ((cached_has_bits & 0x00004000u) != 0) {
     if (this_._internal_psk_expires_at_ms() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
@@ -5383,10 +5501,28 @@ PROTOBUF_NOINLINE void NotifyConnectResult::Clear() {
   }
 
   // optional bool use_non_lobby_socket = 16;
-  if ((cached_has_bits & 0x00008000u) != 0) {
+  if ((cached_has_bits & 0x00020000u) != 0) {
     target = stream->EnsureSpace(target);
     target = ::_pbi::WireFormatLite::WriteBoolToArray(
         16, this_._internal_use_non_lobby_socket(), target);
+  }
+
+  // bytes relay_ticket = 17;
+  if ((cached_has_bits & 0x00000020u) != 0) {
+    if (!this_._internal_relay_ticket().empty()) {
+      const std::string& _s = this_._internal_relay_ticket();
+      target = stream->WriteBytesMaybeAliased(17, _s, target);
+    }
+  }
+
+  // string relay_cert_sha256 = 18;
+  if ((cached_has_bits & 0x00000040u) != 0) {
+    if (!this_._internal_relay_cert_sha256().empty()) {
+      const std::string& _s = this_._internal_relay_cert_sha256();
+      ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
+          _s.data(), static_cast<int>(_s.length()), ::google::protobuf::internal::WireFormatLite::SERIALIZE, "mqas.tools.proto.p2p.NotifyConnectResult.relay_cert_sha256");
+      target = stream->WriteStringMaybeAliased(18, _s, target);
+    }
   }
 
   if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
@@ -5414,8 +5550,8 @@ PROTOBUF_NOINLINE void NotifyConnectResult::Clear() {
 
   ::_pbi::Prefetch5LinesFrom7Lines(&this_);
   cached_has_bits = this_._impl_._has_bits_[0];
-  total_size += static_cast<bool>(0x00008000u & cached_has_bits) * 3;
-  total_size += static_cast<bool>(0x00004000u & cached_has_bits) * 2;
+  total_size += static_cast<bool>(0x00020000u & cached_has_bits) * 3;
+  total_size += static_cast<bool>(0x00010000u & cached_has_bits) * 2;
   if ((cached_has_bits & 0x000000ffu) != 0) {
     // optional string reason = 3;
     if ((cached_has_bits & 0x00000001u) != 0) {
@@ -5448,58 +5584,72 @@ PROTOBUF_NOINLINE void NotifyConnectResult::Clear() {
                                         this_._internal_negotiation_id());
       }
     }
-    // optional .mqas.tools.proto.p2p.Address address = 4;
+    // bytes relay_ticket = 17;
     if ((cached_has_bits & 0x00000020u) != 0) {
+      if (!this_._internal_relay_ticket().empty()) {
+        total_size += 2 + ::google::protobuf::internal::WireFormatLite::BytesSize(
+                                        this_._internal_relay_ticket());
+      }
+    }
+    // string relay_cert_sha256 = 18;
+    if ((cached_has_bits & 0x00000040u) != 0) {
+      if (!this_._internal_relay_cert_sha256().empty()) {
+        total_size += 2 + ::google::protobuf::internal::WireFormatLite::StringSize(
+                                        this_._internal_relay_cert_sha256());
+      }
+    }
+    // optional .mqas.tools.proto.p2p.Address address = 4;
+    if ((cached_has_bits & 0x00000080u) != 0) {
       total_size += 1 +
                     ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.address_);
     }
+  }
+  if ((cached_has_bits & 0x0000ff00u) != 0) {
     // optional .mqas.tools.proto.p2p.Address peer_addr = 6;
-    if ((cached_has_bits & 0x00000040u) != 0) {
+    if ((cached_has_bits & 0x00000100u) != 0) {
       total_size += 1 +
                     ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.peer_addr_);
     }
     // optional .mqas.tools.proto.p2p.Address relay_addr = 7;
-    if ((cached_has_bits & 0x00000080u) != 0) {
+    if ((cached_has_bits & 0x00000200u) != 0) {
       total_size += 1 +
                     ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.relay_addr_);
     }
-  }
-  if ((cached_has_bits & 0x00003f00u) != 0) {
     // optional .mqas.tools.proto.common.UUID verify_token = 10;
-    if ((cached_has_bits & 0x00000100u) != 0) {
+    if ((cached_has_bits & 0x00000400u) != 0) {
       total_size += 1 +
                     ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.verify_token_);
     }
     // .mqas.tools.proto.p2p.RetCode ret = 1;
-    if ((cached_has_bits & 0x00000200u) != 0) {
+    if ((cached_has_bits & 0x00000800u) != 0) {
       if (this_._internal_ret() != 0) {
         total_size += 1 +
                       ::_pbi::WireFormatLite::EnumSize(this_._internal_ret());
       }
     }
     // uint32 peer_id = 2;
-    if ((cached_has_bits & 0x00000400u) != 0) {
+    if ((cached_has_bits & 0x00001000u) != 0) {
       if (this_._internal_peer_id() != 0) {
         total_size += ::_pbi::WireFormatLite::UInt32SizePlusOne(
             this_._internal_peer_id());
       }
     }
     // uint64 psk_issued_at_ms = 13;
-    if ((cached_has_bits & 0x00000800u) != 0) {
+    if ((cached_has_bits & 0x00002000u) != 0) {
       if (this_._internal_psk_issued_at_ms() != 0) {
         total_size += ::_pbi::WireFormatLite::UInt64SizePlusOne(
             this_._internal_psk_issued_at_ms());
       }
     }
     // uint64 psk_expires_at_ms = 14;
-    if ((cached_has_bits & 0x00001000u) != 0) {
+    if ((cached_has_bits & 0x00004000u) != 0) {
       if (this_._internal_psk_expires_at_ms() != 0) {
         total_size += ::_pbi::WireFormatLite::UInt64SizePlusOne(
             this_._internal_psk_expires_at_ms());
       }
     }
     // bool is_server = 5;
-    if ((cached_has_bits & 0x00002000u) != 0) {
+    if ((cached_has_bits & 0x00008000u) != 0) {
       if (this_._internal_is_server() != 0) {
         total_size += 2;
       }
@@ -5554,6 +5704,24 @@ void NotifyConnectResult::MergeImpl(::google::protobuf::MessageLite& to_msg, con
       }
     }
     if ((cached_has_bits & 0x00000020u) != 0) {
+      if (!from._internal_relay_ticket().empty()) {
+        _this->_internal_set_relay_ticket(from._internal_relay_ticket());
+      } else {
+        if (_this->_impl_.relay_ticket_.IsDefault()) {
+          _this->_internal_set_relay_ticket("");
+        }
+      }
+    }
+    if ((cached_has_bits & 0x00000040u) != 0) {
+      if (!from._internal_relay_cert_sha256().empty()) {
+        _this->_internal_set_relay_cert_sha256(from._internal_relay_cert_sha256());
+      } else {
+        if (_this->_impl_.relay_cert_sha256_.IsDefault()) {
+          _this->_internal_set_relay_cert_sha256("");
+        }
+      }
+    }
+    if ((cached_has_bits & 0x00000080u) != 0) {
       ABSL_DCHECK(from._impl_.address_ != nullptr);
       if (_this->_impl_.address_ == nullptr) {
         _this->_impl_.address_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.address_);
@@ -5561,7 +5729,9 @@ void NotifyConnectResult::MergeImpl(::google::protobuf::MessageLite& to_msg, con
         _this->_impl_.address_->MergeFrom(*from._impl_.address_);
       }
     }
-    if ((cached_has_bits & 0x00000040u) != 0) {
+  }
+  if ((cached_has_bits & 0x0000ff00u) != 0) {
+    if ((cached_has_bits & 0x00000100u) != 0) {
       ABSL_DCHECK(from._impl_.peer_addr_ != nullptr);
       if (_this->_impl_.peer_addr_ == nullptr) {
         _this->_impl_.peer_addr_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.peer_addr_);
@@ -5569,7 +5739,7 @@ void NotifyConnectResult::MergeImpl(::google::protobuf::MessageLite& to_msg, con
         _this->_impl_.peer_addr_->MergeFrom(*from._impl_.peer_addr_);
       }
     }
-    if ((cached_has_bits & 0x00000080u) != 0) {
+    if ((cached_has_bits & 0x00000200u) != 0) {
       ABSL_DCHECK(from._impl_.relay_addr_ != nullptr);
       if (_this->_impl_.relay_addr_ == nullptr) {
         _this->_impl_.relay_addr_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.relay_addr_);
@@ -5577,9 +5747,7 @@ void NotifyConnectResult::MergeImpl(::google::protobuf::MessageLite& to_msg, con
         _this->_impl_.relay_addr_->MergeFrom(*from._impl_.relay_addr_);
       }
     }
-  }
-  if ((cached_has_bits & 0x0000ff00u) != 0) {
-    if ((cached_has_bits & 0x00000100u) != 0) {
+    if ((cached_has_bits & 0x00000400u) != 0) {
       ABSL_DCHECK(from._impl_.verify_token_ != nullptr);
       if (_this->_impl_.verify_token_ == nullptr) {
         _this->_impl_.verify_token_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.verify_token_);
@@ -5587,35 +5755,37 @@ void NotifyConnectResult::MergeImpl(::google::protobuf::MessageLite& to_msg, con
         _this->_impl_.verify_token_->MergeFrom(*from._impl_.verify_token_);
       }
     }
-    if ((cached_has_bits & 0x00000200u) != 0) {
+    if ((cached_has_bits & 0x00000800u) != 0) {
       if (from._internal_ret() != 0) {
         _this->_impl_.ret_ = from._impl_.ret_;
       }
     }
-    if ((cached_has_bits & 0x00000400u) != 0) {
+    if ((cached_has_bits & 0x00001000u) != 0) {
       if (from._internal_peer_id() != 0) {
         _this->_impl_.peer_id_ = from._impl_.peer_id_;
       }
     }
-    if ((cached_has_bits & 0x00000800u) != 0) {
+    if ((cached_has_bits & 0x00002000u) != 0) {
       if (from._internal_psk_issued_at_ms() != 0) {
         _this->_impl_.psk_issued_at_ms_ = from._impl_.psk_issued_at_ms_;
       }
     }
-    if ((cached_has_bits & 0x00001000u) != 0) {
+    if ((cached_has_bits & 0x00004000u) != 0) {
       if (from._internal_psk_expires_at_ms() != 0) {
         _this->_impl_.psk_expires_at_ms_ = from._impl_.psk_expires_at_ms_;
       }
     }
-    if ((cached_has_bits & 0x00002000u) != 0) {
+    if ((cached_has_bits & 0x00008000u) != 0) {
       if (from._internal_is_server() != 0) {
         _this->_impl_.is_server_ = from._impl_.is_server_;
       }
     }
-    if ((cached_has_bits & 0x00004000u) != 0) {
+  }
+  if ((cached_has_bits & 0x00030000u) != 0) {
+    if ((cached_has_bits & 0x00010000u) != 0) {
       _this->_impl_.use_relay_ = from._impl_.use_relay_;
     }
-    if ((cached_has_bits & 0x00008000u) != 0) {
+    if ((cached_has_bits & 0x00020000u) != 0) {
       _this->_impl_.use_non_lobby_socket_ = from._impl_.use_non_lobby_socket_;
     }
   }
@@ -5642,6 +5812,8 @@ void NotifyConnectResult::InternalSwap(NotifyConnectResult* PROTOBUF_RESTRICT PR
   ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.psk_identity_, &other->_impl_.psk_identity_, arena);
   ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.psk_secret_, &other->_impl_.psk_secret_, arena);
   ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.negotiation_id_, &other->_impl_.negotiation_id_, arena);
+  ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.relay_ticket_, &other->_impl_.relay_ticket_, arena);
+  ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.relay_cert_sha256_, &other->_impl_.relay_cert_sha256_, arena);
   ::google::protobuf::internal::memswap<
       PROTOBUF_FIELD_OFFSET(NotifyConnectResult, _impl_.use_non_lobby_socket_)
       + sizeof(NotifyConnectResult::_impl_.use_non_lobby_socket_)

@@ -96,6 +96,9 @@ PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MQAS_EXTERN
 inline constexpr ReqRelay::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
       : _cached_size_{0},
+        ticket_(
+            &::google::protobuf::internal::fixed_address_empty_string,
+            ::_pbi::ConstantInitialized()),
         token_{nullptr},
         option_{0u} {}
 
@@ -139,8 +142,10 @@ const ::uint32_t
         ~0u,  // no sizeof(Split)
         PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::relay::ReqRelay, _impl_.token_),
         PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::relay::ReqRelay, _impl_.option_),
-        0,
+        PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::relay::ReqRelay, _impl_.ticket_),
         1,
+        2,
+        0,
         PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::relay::RespondRelay, _impl_._has_bits_),
         PROTOBUF_FIELD_OFFSET(::mqas::tools::proto::relay::RespondRelay, _internal_metadata_),
         ~0u,  // no _extensions_
@@ -177,10 +182,10 @@ const ::uint32_t
 
 static const ::_pbi::MigrationSchema
     schemas[] ABSL_ATTRIBUTE_SECTION_VARIABLE(protodesc_cold) = {
-        {0, 10, -1, sizeof(::mqas::tools::proto::relay::ReqRelay)},
-        {12, 24, -1, sizeof(::mqas::tools::proto::relay::RespondRelay)},
-        {28, -1, -1, sizeof(::mqas::tools::proto::relay::ReqReady)},
-        {36, -1, -1, sizeof(::mqas::tools::proto::relay::RespondReady)},
+        {0, 11, -1, sizeof(::mqas::tools::proto::relay::ReqRelay)},
+        {14, 26, -1, sizeof(::mqas::tools::proto::relay::RespondRelay)},
+        {30, -1, -1, sizeof(::mqas::tools::proto::relay::ReqReady)},
+        {38, -1, -1, sizeof(::mqas::tools::proto::relay::RespondReady)},
 };
 static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::mqas::tools::proto::relay::_ReqRelay_default_instance_._instance,
@@ -191,18 +196,18 @@ static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
 const char descriptor_table_protodef_relay_2eproto[] ABSL_ATTRIBUTE_SECTION_VARIABLE(
     protodesc_cold) = {
     "\n\013relay.proto\022\026mqas.tools.proto.relay\032\014c"
-    "ommon.proto\"X\n\010ReqRelay\022,\n\005token\030\001 \001(\0132\035"
+    "ommon.proto\"h\n\010ReqRelay\022,\n\005token\030\001 \001(\0132\035"
     ".mqas.tools.proto.common.UUID\022\023\n\006option\030"
-    "\002 \001(\rH\000\210\001\001B\t\n\007_option\"\276\002\n\014RespondRelay\0227"
-    "\n\004code\030\001 \001(\0162).mqas.tools.proto.relay.Re"
-    "spondRelay.Code\022\n\n\002id\030\002 \001(\r\0228\n\tpeer_addr"
-    "\030\003 \001(\0132 .mqas.tools.proto.common.Address"
-    "H\000\210\001\001\0228\n\tself_addr\030\004 \001(\0132 .mqas.tools.pr"
-    "oto.common.AddressH\001\210\001\001\"Y\n\004Code\022\013\n\007succe"
-    "ss\020\000\022\022\n\016already_exists\020\001\022\020\n\014waiting_peer"
-    "\020\002\022\013\n\007timeout\020\003\022\021\n\rbad_arguments\020\004B\014\n\n_p"
-    "eer_addrB\014\n\n_self_addr\"\n\n\010ReqReady\"\016\n\014Re"
-    "spondReadyb\006proto3"
+    "\002 \001(\rH\000\210\001\001\022\016\n\006ticket\030\003 \001(\014B\t\n\007_option\"\276\002"
+    "\n\014RespondRelay\0227\n\004code\030\001 \001(\0162).mqas.tool"
+    "s.proto.relay.RespondRelay.Code\022\n\n\002id\030\002 "
+    "\001(\r\0228\n\tpeer_addr\030\003 \001(\0132 .mqas.tools.prot"
+    "o.common.AddressH\000\210\001\001\0228\n\tself_addr\030\004 \001(\013"
+    "2 .mqas.tools.proto.common.AddressH\001\210\001\001\""
+    "Y\n\004Code\022\013\n\007success\020\000\022\022\n\016already_exists\020\001"
+    "\022\020\n\014waiting_peer\020\002\022\013\n\007timeout\020\003\022\021\n\rbad_a"
+    "rguments\020\004B\014\n\n_peer_addrB\014\n\n_self_addr\"\n"
+    "\n\010ReqReady\"\016\n\014RespondReadyb\006proto3"
 };
 static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
     descriptor_table_relay_2eproto_deps[1] = {
@@ -212,7 +217,7 @@ static ::absl::once_flag descriptor_table_relay_2eproto_once;
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_relay_2eproto = {
     false,
     false,
-    498,
+    514,
     descriptor_table_protodef_relay_2eproto,
     "relay.proto",
     &descriptor_table_relay_2eproto_once,
@@ -248,7 +253,7 @@ class ReqRelay::_Internal {
 void ReqRelay::clear_token() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (_impl_.token_ != nullptr) _impl_.token_->Clear();
-  _impl_._has_bits_[0] &= ~0x00000001u;
+  _impl_._has_bits_[0] &= ~0x00000002u;
 }
 ReqRelay::ReqRelay(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
 #if defined(PROTOBUF_CUSTOM_VTABLE)
@@ -264,7 +269,8 @@ PROTOBUF_NDEBUG_INLINE ReqRelay::Impl_::Impl_(
     ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
     const ::mqas::tools::proto::relay::ReqRelay& from_msg)
       : _has_bits_{from._has_bits_},
-        _cached_size_{0} {}
+        _cached_size_{0},
+        ticket_(arena, from.ticket_) {}
 
 ReqRelay::ReqRelay(
     ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
@@ -280,7 +286,7 @@ ReqRelay::ReqRelay(
       from._internal_metadata_);
   new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
   ::uint32_t cached_has_bits = _impl_._has_bits_[0];
-  _impl_.token_ = ((cached_has_bits & 0x00000001u) != 0)
+  _impl_.token_ = ((cached_has_bits & 0x00000002u) != 0)
                 ? ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.token_)
                 : nullptr;
   _impl_.option_ = from._impl_.option_;
@@ -290,7 +296,8 @@ ReqRelay::ReqRelay(
 PROTOBUF_NDEBUG_INLINE ReqRelay::Impl_::Impl_(
     ::google::protobuf::internal::InternalVisibility visibility,
     ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
-      : _cached_size_{0} {}
+      : _cached_size_{0},
+        ticket_(arena) {}
 
 inline void ReqRelay::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
   new (&_impl_) Impl_(internal_visibility(), arena);
@@ -309,6 +316,7 @@ inline void ReqRelay::SharedDtor(MessageLite& self) {
   ReqRelay& this_ = static_cast<ReqRelay&>(self);
   this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
   ABSL_DCHECK(this_.GetArena() == nullptr);
+  this_._impl_.ticket_.Destroy();
   delete this_._impl_.token_;
   this_._impl_.~Impl_();
 }
@@ -319,7 +327,7 @@ inline void* PROTOBUF_NONNULL ReqRelay::PlacementNew_(
   return ::new (mem) ReqRelay(arena);
 }
 constexpr auto ReqRelay::InternalNewImpl_() {
-  return ::google::protobuf::internal::MessageCreator::ZeroInit(sizeof(ReqRelay),
+  return ::google::protobuf::internal::MessageCreator::CopyInit(sizeof(ReqRelay),
                                             alignof(ReqRelay));
 }
 constexpr auto ReqRelay::InternalGenerateClassData_() {
@@ -355,16 +363,16 @@ const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL ReqRelay::GetCla
   return ReqRelay_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<1, 2, 1, 0, 2>
+const ::_pbi::TcParseTable<2, 3, 1, 0, 2>
 ReqRelay::_table_ = {
   {
     PROTOBUF_FIELD_OFFSET(ReqRelay, _impl_._has_bits_),
     0, // no _extensions_
-    2, 8,  // max_field_number, fast_idx_mask
+    3, 24,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294967292,  // skipmap
+    4294967288,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    2,  // num_field_entries
+    3,  // num_field_entries
     1,  // num_aux_entries
     offsetof(decltype(_table_), aux_entries),
     ReqRelay_class_data_.base(),
@@ -374,21 +382,28 @@ ReqRelay::_table_ = {
     ::_pbi::TcParser::GetTable<::mqas::tools::proto::relay::ReqRelay>(),  // to_prefetch
     #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
   }, {{
-    // optional uint32 option = 2;
-    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ReqRelay, _impl_.option_), 1>(),
-     {16, 1, 0, PROTOBUF_FIELD_OFFSET(ReqRelay, _impl_.option_)}},
+    {::_pbi::TcParser::MiniParse, {}},
     // .mqas.tools.proto.common.UUID token = 1;
     {::_pbi::TcParser::FastMtS1,
-     {10, 0, 0, PROTOBUF_FIELD_OFFSET(ReqRelay, _impl_.token_)}},
+     {10, 1, 0, PROTOBUF_FIELD_OFFSET(ReqRelay, _impl_.token_)}},
+    // optional uint32 option = 2;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ReqRelay, _impl_.option_), 2>(),
+     {16, 2, 0, PROTOBUF_FIELD_OFFSET(ReqRelay, _impl_.option_)}},
+    // bytes ticket = 3;
+    {::_pbi::TcParser::FastBS1,
+     {26, 0, 0, PROTOBUF_FIELD_OFFSET(ReqRelay, _impl_.ticket_)}},
   }}, {{
     65535, 65535
   }}, {{
     // .mqas.tools.proto.common.UUID token = 1;
-    {PROTOBUF_FIELD_OFFSET(ReqRelay, _impl_.token_), _Internal::kHasBitsOffset + 0, 0,
+    {PROTOBUF_FIELD_OFFSET(ReqRelay, _impl_.token_), _Internal::kHasBitsOffset + 1, 0,
     (0 | ::_fl::kFcOptional | ::_fl::kMessage | ::_fl::kTvTable)},
     // optional uint32 option = 2;
-    {PROTOBUF_FIELD_OFFSET(ReqRelay, _impl_.option_), _Internal::kHasBitsOffset + 1, 0,
+    {PROTOBUF_FIELD_OFFSET(ReqRelay, _impl_.option_), _Internal::kHasBitsOffset + 2, 0,
     (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+    // bytes ticket = 3;
+    {PROTOBUF_FIELD_OFFSET(ReqRelay, _impl_.ticket_), _Internal::kHasBitsOffset + 0, 0,
+    (0 | ::_fl::kFcOptional | ::_fl::kBytes | ::_fl::kRepAString)},
   }},
   {{
       {::_pbi::TcParser::GetTable<::mqas::tools::proto::common::UUID>()},
@@ -404,9 +419,14 @@ PROTOBUF_NOINLINE void ReqRelay::Clear() {
   (void) cached_has_bits;
 
   cached_has_bits = _impl_._has_bits_[0];
-  if ((cached_has_bits & 0x00000001u) != 0) {
-    ABSL_DCHECK(_impl_.token_ != nullptr);
-    _impl_.token_->Clear();
+  if ((cached_has_bits & 0x00000003u) != 0) {
+    if ((cached_has_bits & 0x00000001u) != 0) {
+      _impl_.ticket_.ClearNonDefaultToEmpty();
+    }
+    if ((cached_has_bits & 0x00000002u) != 0) {
+      ABSL_DCHECK(_impl_.token_ != nullptr);
+      _impl_.token_->Clear();
+    }
   }
   _impl_.option_ = 0u;
   _impl_._has_bits_.Clear();
@@ -430,17 +450,25 @@ PROTOBUF_NOINLINE void ReqRelay::Clear() {
 
   cached_has_bits = this_._impl_._has_bits_[0];
   // .mqas.tools.proto.common.UUID token = 1;
-  if ((cached_has_bits & 0x00000001u) != 0) {
+  if ((cached_has_bits & 0x00000002u) != 0) {
     target = ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
         1, *this_._impl_.token_, this_._impl_.token_->GetCachedSize(), target,
         stream);
   }
 
   // optional uint32 option = 2;
-  if ((cached_has_bits & 0x00000002u) != 0) {
+  if ((cached_has_bits & 0x00000004u) != 0) {
     target = stream->EnsureSpace(target);
     target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
         2, this_._internal_option(), target);
+  }
+
+  // bytes ticket = 3;
+  if ((cached_has_bits & 0x00000001u) != 0) {
+    if (!this_._internal_ticket().empty()) {
+      const std::string& _s = this_._internal_ticket();
+      target = stream->WriteBytesMaybeAliased(3, _s, target);
+    }
   }
 
   if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
@@ -468,14 +496,21 @@ PROTOBUF_NOINLINE void ReqRelay::Clear() {
 
   ::_pbi::Prefetch5LinesFrom7Lines(&this_);
   cached_has_bits = this_._impl_._has_bits_[0];
-  if ((cached_has_bits & 0x00000003u) != 0) {
-    // .mqas.tools.proto.common.UUID token = 1;
+  if ((cached_has_bits & 0x00000007u) != 0) {
+    // bytes ticket = 3;
     if ((cached_has_bits & 0x00000001u) != 0) {
+      if (!this_._internal_ticket().empty()) {
+        total_size += 1 + ::google::protobuf::internal::WireFormatLite::BytesSize(
+                                        this_._internal_ticket());
+      }
+    }
+    // .mqas.tools.proto.common.UUID token = 1;
+    if ((cached_has_bits & 0x00000002u) != 0) {
       total_size += 1 +
                     ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.token_);
     }
     // optional uint32 option = 2;
-    if ((cached_has_bits & 0x00000002u) != 0) {
+    if ((cached_has_bits & 0x00000004u) != 0) {
       total_size += ::_pbi::WireFormatLite::UInt32SizePlusOne(
           this_._internal_option());
     }
@@ -494,8 +529,17 @@ void ReqRelay::MergeImpl(::google::protobuf::MessageLite& to_msg, const ::google
   (void) cached_has_bits;
 
   cached_has_bits = from._impl_._has_bits_[0];
-  if ((cached_has_bits & 0x00000003u) != 0) {
+  if ((cached_has_bits & 0x00000007u) != 0) {
     if ((cached_has_bits & 0x00000001u) != 0) {
+      if (!from._internal_ticket().empty()) {
+        _this->_internal_set_ticket(from._internal_ticket());
+      } else {
+        if (_this->_impl_.ticket_.IsDefault()) {
+          _this->_internal_set_ticket("");
+        }
+      }
+    }
+    if ((cached_has_bits & 0x00000002u) != 0) {
       ABSL_DCHECK(from._impl_.token_ != nullptr);
       if (_this->_impl_.token_ == nullptr) {
         _this->_impl_.token_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.token_);
@@ -503,7 +547,7 @@ void ReqRelay::MergeImpl(::google::protobuf::MessageLite& to_msg, const ::google
         _this->_impl_.token_->MergeFrom(*from._impl_.token_);
       }
     }
-    if ((cached_has_bits & 0x00000002u) != 0) {
+    if ((cached_has_bits & 0x00000004u) != 0) {
       _this->_impl_.option_ = from._impl_.option_;
     }
   }
@@ -521,8 +565,11 @@ void ReqRelay::CopyFrom(const ReqRelay& from) {
 
 void ReqRelay::InternalSwap(ReqRelay* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
   using std::swap;
+  auto* arena = GetArena();
+  ABSL_DCHECK_EQ(arena, other->GetArena());
   _internal_metadata_.InternalSwap(&other->_internal_metadata_);
   swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.ticket_, &other->_impl_.ticket_, arena);
   ::google::protobuf::internal::memswap<
       PROTOBUF_FIELD_OFFSET(ReqRelay, _impl_.option_)
       + sizeof(ReqRelay::_impl_.option_)

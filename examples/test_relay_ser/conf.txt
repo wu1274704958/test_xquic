@@ -12,11 +12,15 @@ log_config="""
    SUBSECOND_PRECISION  =  6
    PERFORMANCE_TRACKING =  true
 """
-alpn="echo"
+alpn="mqas-relay"
 ssl_cert_path="cert-def.pem"
 ssl_key_path="key-def.pem"
 [lsquic_settings]
 es_datagrams=1
-es_base_plpmtu=1600
+es_base_plpmtu=1350
 [relay]
-datagram_min_size=1500
+datagram_min_size=1200
+# instance="relay-local"
+# ticket_key="<same 64 hex digits as the helper config>"
+# max_waiting=1024
+# max_active=1024

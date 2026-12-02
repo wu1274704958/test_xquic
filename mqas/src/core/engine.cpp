@@ -87,12 +87,23 @@ namespace mqas::core{
     }
     bool IConnect::write_datagram(const std::span<uint8_t>& data)
     {
-        if(data.empty()) 
+        return write_datagram(data, std::numeric_limits<size_t>::max());
+    }
+    bool IConnect::write_datagram(const std::span<uint8_t>& data, size_t queue_limit)
+    {
+        if (data.empty() || data.size() > INT16_MAX || datagram_queue_.size() >= queue_limit)
             return false;
         if(!datagram_supported_)
         {
             LOG(ERROR) << "datagram not supported !!!";
             return false;
+        }
+        if (queue_limit != std::numeric_limits<size_t>::max() &&
+            datagram_buf_write_p_ >= datagram_buf_.size() / 2 && datagram_buf_write_p_) {
+            const auto unread = datagram_buf_.size() - datagram_buf_write_p_;
+            std::memmove(datagram_buf_.data(), datagram_buf_.data() + datagram_buf_write_p_, unread);
+            datagram_buf_.resize(unread);
+            datagram_buf_write_p_ = 0;
         }
         const auto old_len = datagram_buf_.size();
         datagram_buf_.resize(old_len + data.size());

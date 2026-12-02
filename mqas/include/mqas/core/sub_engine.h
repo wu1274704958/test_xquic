@@ -24,6 +24,7 @@ namespace mqas::core {
 		friend ED;
 	    using EngineType = E;
 	public:
+		using socket_type = SC;
 		~sub_engine();
 		sub_engine(io::Context&);
 		// LSQUIC callbacks retain addresses inside the engine until it is destroyed.
@@ -87,6 +88,7 @@ namespace mqas::core {
 		io::Context& io_cxt;
 	protected:
 		std::shared_ptr<SC> _socket;
+		sigc::connection _transport_closed;
 		io::Timer* _proc_conns_timer;
 		std::shared_ptr<engine_config> _conf;
 		std::shared_ptr<toml::value> _conf_origin;

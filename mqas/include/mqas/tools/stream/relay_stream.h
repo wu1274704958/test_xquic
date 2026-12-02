@@ -29,12 +29,17 @@ class MQAS_EXTERN RelayStream : public core::ProtoBufStream<RelayStream,
 
     private:
     uint32_t _id = 0;
-    ::sockaddr _addr;
-    boost::uuids::uuid _token;
+    io::SocketAddress _addr;
+    boost::uuids::uuid _token{};
     std::weak_ptr<RelayStream> _other_peer;
     std::shared_ptr<io::Timer> _timeout_timer;
     sigc::connection _on_recv_datagram_conn;
     bool _ready:1 = false;
+    uint16_t _virtual_peer_port = 0;
+    uint16_t _virtual_self_port = 0;
+    bool _probe_received = false;
+    bool _joined = false;
+    bool _closed = false;
 };
 
 }

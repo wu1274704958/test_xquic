@@ -1,5 +1,6 @@
 #include <mqas/tools/stream/p2p_helper.h>
 #include <mqas/tools/model/p2p_model.h>
+#include "../mqas/src/tools/model/relay_ticket.hpp"
 #include <memory>
 #include <vector>
 
@@ -38,5 +39,17 @@ int main() {
     model.track_ready(negotiation, first, second, UINT64_MAX);
     if (!model.unregiste_client(second)) return 14;
     if (model.consume_ready(negotiation, first, second, 1)) return 15;
+    const std::string key(64, 'a');
+    const auto signed_ticket = relay::sign_ticket({negotiation, first, second, UINT64_MAX}, key, "test-relay");
+    const auto ticket = relay::verify_ticket(signed_ticket, key, "test-relay");
+    if (!ticket || ticket->holder != first || ticket->peer != second || ticket->negotiation != negotiation) return 16;
+    if (relay::verify_ticket(signed_ticket, key, "other-relay") ||
+        relay::verify_ticket(signed_ticket, std::string(64, 'b'), "test-relay")) return 17;
+    auto tampered = signed_ticket;
+    tampered[17] ^= 1;
+    if (relay::verify_ticket(tampered, key, "test-relay") ||
+        relay::verify_ticket(signed_ticket.substr(1), key, "test-relay")) return 18;
+    const auto expired = relay::sign_ticket({negotiation, first, second, 1}, key, "test-relay");
+    if (relay::verify_ticket(expired, key, "test-relay")) return 19;
     return 0;
 }

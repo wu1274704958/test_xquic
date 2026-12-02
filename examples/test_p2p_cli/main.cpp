@@ -16,6 +16,7 @@
 #include <mqas/core/sub_engine.h>
 #include <mqas/tools/stream/relay_stream_client.h>
 #include "../p2p_example_auth.h"
+#include <mqas/tools/model/session_credential.h>
 
 using namespace mqas;
 
@@ -132,9 +133,9 @@ protected:
 	template<typename SOCK>
 	requires core::IsVaildSocket<SOCK>
 	void launch_p2p(const std::shared_ptr<mqas::tools::proto::p2p::NotifyConnectResult>& msg,std::shared_ptr<SOCK> sock);
-	bool launch_relay(const std::shared_ptr<mqas::tools::proto::p2p::NotifyConnectResult>& msg,std::function<void(bool)> callback,
-		std::shared_ptr<io::UdpSocket> sock);
+	bool launch_relay(const std::shared_ptr<mqas::tools::proto::p2p::NotifyConnectResult>& msg,std::function<void(bool)> callback);
 	void clean_relay();
+	void finish_relay_setup(uint64_t generation, bool success, const char* reason);
 public:
 	//conf
 	std::shared_ptr<const toml::value> config;
@@ -161,10 +162,14 @@ protected:
 	std::shared_ptr<mqas::tools::proto::p2p::NotifyP2PServerReady> early_server_ready;
 	bool waiting_for_server_ready = false;
 	bool server_ready_pending = false;
+	bool lobby_resumed = true;
 	io::SocketAddress p2p_addr;
 	//relay
 	std::shared_ptr<RelayEngineType> relay_engine;
 	std::shared_ptr<mqas::tools::RelayStreamClient> relay_stream;
+	std::shared_ptr<io::Timer> relay_setup_timer;
+	uint64_t relay_generation = 0;
+	bool relay_setup_pending = false;
 	bool use_relay = false;
 	LocalPeerId _local_peer_id = 0;
 };
@@ -206,13 +211,17 @@ int main(int argc, const char** argv)
 			lobby_stream->on_change_helper = [stream,&ui](const mqas::tools::proto::p2p::ReqRespondPeerReqConnect& msg)
 			{
 				auto s = stream.lock();
-				s->req_change< mqas::tools::p2p::P2PHelperClientStream, mqas::tools::p2p::ReqRespondPeerReqConnectPair>(msg);
+				auto request = msg;
+				request.set_relay_capable(true);
+				s->req_change< mqas::tools::p2p::P2PHelperClientStream, mqas::tools::p2p::ReqRespondPeerReqConnectPair>(request);
 				ui.reg_helper_stream(s->get_holds_stream<mqas::tools::p2p::P2PHelperClientStream>());
 			};
 			lobby_stream->on_change_helper_by_req = [stream,&ui](const mqas::tools::proto::p2p::ReqConnectPeer& msg)
 			{
 				auto s = stream.lock();
-				s->req_change< mqas::tools::p2p::P2PHelperClientStream, mqas::tools::p2p::ReqConnectPeerPair>(msg);
+				auto request = msg;
+				request.set_relay_capable(true);
+				s->req_change< mqas::tools::p2p::P2PHelperClientStream, mqas::tools::p2p::ReqConnectPeerPair>(request);
 				ui.reg_helper_stream(s->get_holds_stream<mqas::tools::p2p::P2PHelperClientStream>());
 			};
 			ui.init_stream(lobby_stream);
@@ -375,7 +384,7 @@ void tui::draw()
 		if(helper_result && helper_result->use_relay())
 		{
 			wmove(win, ++y, 1);
-			wprintw(win, "use relay connect %s:%d", helper_result->peer_addr().ip().c_str(), helper_result->peer_addr().port());
+			wprintw(win, "use relay connect %s:%d", helper_result->relay_addr().ip().c_str(), helper_result->relay_addr().port());
 		}
 	}
 		break;
@@ -525,6 +534,7 @@ void tui::destroy()
 
 void tui::reg_helper_stream(std::shared_ptr<mqas::tools::p2p::P2PHelperClientStream> stream)
 {
+	lobby_resumed = false;
 	helper_stream = std::move(stream);
 
 	helper_stream->on_change_result.connect(sigc::mem_fun(*this, &tui::on_change_helper_result));
@@ -557,6 +567,9 @@ void tui::on_helper_result(const std::shared_ptr<mqas::tools::proto::p2p::Notify
 	LOG(DEBUG) << "on_helper_result: ret=" << msg->ret() << " peer_id=" << msg->peer_id();
 #endif
 	helper_result = msg;
+	LOG(INFO) << "p2p_ready helper_result self=" << _local_peer_id << " peer=" << msg->peer_id()
+		<< " role=" << (msg->is_server() ? "server" : "client") << " relay=" << msg->use_relay()
+		<< " negotiation_id=" << tools::p2p::format_negotiation_id(msg->negotiation_id());
 	try_connect_list.clear();
 	helper_stream = nullptr;
 
@@ -569,21 +582,18 @@ void tui::on_helper_result(const std::shared_ptr<mqas::tools::proto::p2p::Notify
 
 	if(msg->use_relay())
 	{
-		launch_relay(helper_result,[this,sock](bool success){
-			if(!success)
-			{
-				p2p_example::clear_secret(*helper_result);
-				clean_relay();
-				if (current_state() == ui_state::helper_main)
-					pop_state();
-				append_state(ui_state::helper_result_failed);
-			}else{
-				if (current_state() == ui_state::helper_main)
-					pop_state();
-				append_state(ui_state::p2p_main);
-				launch_p2p(helper_result,relay_stream);
-			}
-		},sock);
+		const auto generation = ++relay_generation;
+		relay_setup_pending = true;
+		if (!relay_setup_timer)
+			relay_setup_timer = comm::locator::inst()->get_ref<io::Context>().value().get().make_shared<io::Timer>();
+		relay_setup_timer->start([this, generation](io::Timer*) {
+			lazy_task.push_back([this, generation] {
+				finish_relay_setup(generation, false, "Relay setup timed out");
+			});
+		}, 15000, 0);
+		launch_relay(helper_result,[this, generation](bool success){
+			finish_relay_setup(generation, success, "Relay connection or pairing failed");
+		});
 		return;
 	}
 
@@ -612,8 +622,47 @@ void tui::on_helper_result(const std::shared_ptr<mqas::tools::proto::p2p::Notify
 	}
 }
 
+void tui::finish_relay_setup(uint64_t generation, bool success, const char* reason)
+{
+	if (!relay_setup_pending || generation != relay_generation) return;
+	relay_setup_pending = false;
+	if (relay_setup_timer && relay_setup_timer->is_start()) relay_setup_timer->stop();
+	// Defer engine destruction and subsequent startup until network callbacks unwind.
+	lazy_task.push_back([this, generation, success, reason] {
+		if (generation != relay_generation || !helper_result) return;
+		if (!success) {
+			LOG(ERROR) << reason;
+			helper_result->set_reason(reason);
+			p2p_example::clear_secret(*helper_result);
+			clean_relay();
+			if (current_state() == ui_state::helper_main) pop_state();
+			append_state(ui_state::helper_result_failed);
+			return;
+		}
+		if (current_state() == ui_state::helper_main) pop_state();
+		append_state(ui_state::p2p_main);
+		if (helper_result->is_server()) {
+			launch_p2p(helper_result, relay_stream);
+			if (!p2p_engine) return;
+			server_ready_pending = true;
+			if (lobby_resumed) on_lobby_resumed();
+		} else {
+			waiting_for_server_ready = true;
+			LOG(INFO) << "p2p_ready client_wait self=" << _local_peer_id << " peer=" << helper_result->peer_id()
+				<< " negotiation_id=" << tools::p2p::format_negotiation_id(helper_result->negotiation_id())
+				<< " early=" << bool(early_server_ready) << " lobby_resumed=" << lobby_resumed;
+			if (!p2p_server_wait_timer)
+				p2p_server_wait_timer = comm::locator::inst()->get_ref<io::Context>().value().get().make_shared<io::Timer>();
+			p2p_server_wait_timer->start([this](io::Timer* t) { t->stop(); fail_waiting_for_server("P2P server ready timed out"); }, 15000, 0);
+			if (early_server_ready) on_server_ready(early_server_ready);
+		}
+	});
+}
+
 void tui::on_lobby_resumed()
 {
+	lobby_resumed = true;
+	LOG(INFO) << "p2p_ready lobby_resumed self=" << _local_peer_id << " pending=" << server_ready_pending;
 	if (!server_ready_pending || !p2p_engine || !helper_result || !helper_result->is_server()) return;
 	const auto peer = helper_result->peer_id();
 	const auto negotiation = helper_result->negotiation_id();
@@ -622,6 +671,10 @@ void tui::on_lobby_resumed()
 	lazy_task.push_back([this, peer, negotiation] {
 		if (!server_ready_pending || !p2p_engine || !helper_result || helper_result->negotiation_id() != negotiation) return;
 		server_ready_pending = false;
+		const auto outer = stream ? std::dynamic_pointer_cast<StreamType>(stream->get_outer()) : nullptr;
+		LOG(INFO) << "p2p_ready sample_send self=" << _local_peer_id << " peer=" << peer
+			<< " negotiation_id=" << tools::p2p::format_negotiation_id(negotiation)
+			<< " active_tag=" << (outer ? outer->get_current_stream_tag() : 0);
 		if (!stream || !stream->notify_server_ready(peer, negotiation))
 			fail_waiting_for_server("Could not notify lobby that the P2P server is ready");
 		else LOG(INFO) << "P2P server ready notification sent for peer " << peer;
@@ -631,8 +684,12 @@ void tui::on_lobby_resumed()
 void tui::on_server_ready(const std::shared_ptr<mqas::tools::proto::p2p::NotifyP2PServerReady>& msg)
 {
 	if (!msg || msg->negotiation_id().size() != 16) return;
+	LOG(INFO) << "p2p_ready sample_dispatch self=" << _local_peer_id << " peer=" << msg->peer_id()
+		<< " negotiation_id=" << tools::p2p::format_negotiation_id(msg->negotiation_id())
+		<< " waiting=" << waiting_for_server_ready << " helper=" << bool(helper_stream)
+		<< " have_result=" << bool(helper_result) << " engine=" << bool(p2p_engine);
 	if (!waiting_for_server_ready) {
-		if (helper_stream) early_server_ready = msg;
+		if (helper_stream || (helper_result && helper_result->use_relay() && !p2p_engine)) early_server_ready = msg;
 		return;
 	}
 	if (!helper_result || helper_result->is_server() || msg->peer_id() != helper_result->peer_id() ||
@@ -641,6 +698,11 @@ void tui::on_server_ready(const std::shared_ptr<mqas::tools::proto::p2p::NotifyP
 	waiting_for_server_ready = false;
 	early_server_ready.reset();
 	if (p2p_server_wait_timer) p2p_server_wait_timer->stop();
+	if (helper_result->use_relay()) {
+		if (!relay_stream) { fail_waiting_for_server("Relay socket expired"); return; }
+		launch_p2p(helper_result, relay_stream);
+		return;
+	}
 	auto socket = std::move(pending_p2p_socket);
 	if (!socket) { fail_waiting_for_server("P2P socket expired"); return; }
 	launch_p2p(helper_result, std::move(socket));
@@ -648,6 +710,8 @@ void tui::on_server_ready(const std::shared_ptr<mqas::tools::proto::p2p::NotifyP
 
 void tui::fail_waiting_for_server(const char* reason)
 {
+	LOG(WARNING) << "p2p_ready sample_failed self=" << _local_peer_id << " reason=" << reason
+		<< " negotiation_id=" << (helper_result ? tools::p2p::format_negotiation_id(helper_result->negotiation_id()) : "-");
 	waiting_for_server_ready = false;
 	server_ready_pending = false;
 	pending_p2p_socket.reset();
@@ -655,10 +719,13 @@ void tui::fail_waiting_for_server(const char* reason)
 	if (p2p_server_wait_timer) p2p_server_wait_timer->stop();
 	if (helper_result) { p2p_example::clear_secret(*helper_result); helper_result->set_reason(reason); }
 	if (p2p_engine) {
-		std::static_pointer_cast<P2PEngineType>(p2p_engine)->close();
+		if (use_relay) std::static_pointer_cast<P2PEngineRelayType>(p2p_engine)->close();
+		else std::static_pointer_cast<P2PEngineType>(p2p_engine)->close();
 		p2p_engine.reset();
 	}
 	if (current_state() == ui_state::p2p_main) pop_state();
+	if (current_state() == ui_state::helper_main) pop_state();
+	clean_relay();
 	append_state(ui_state::helper_result_failed);
 }
 
@@ -950,18 +1017,20 @@ void tui::launch_p2p(const std::shared_ptr<mqas::tools::proto::p2p::NotifyConnec
 }
 
 
-bool tui::launch_relay(const std::shared_ptr<mqas::tools::proto::p2p::NotifyConnectResult>& msg,std::function<void(bool)> callback,std::shared_ptr<io::UdpSocket> sock)
+bool tui::launch_relay(const std::shared_ptr<mqas::tools::proto::p2p::NotifyConnectResult>& msg,std::function<void(bool)> callback)
 {
 	auto io_cxt = comm::locator::inst()->get_ref<io::Context>();
+	auto relay_conf = toml::find<std::string>(*config,"relay","conf");
+	try {
+		const auto relay_config = toml::parse(relay_conf);
+		if (msg->relay_ticket().empty() || msg->relay_cert_sha256() != toml::find<std::string>(relay_config, "engine_config", "server_cert_sha256")) {
+			callback(false);
+			return false;
+		}
+	} catch (const std::exception&) { callback(false); return false; }
 	
 	::sockaddr relay_addr;
 	if(!io::Ip::str2addr(msg->relay_addr().ip().c_str(),msg->relay_addr().port(),relay_addr))
-	{
-		callback(false);
-		return false;
-	}
-	::sockaddr peer_addr;
-	if(!io::Ip::str2addr(msg->peer_addr().ip().c_str(),msg->peer_addr().port(),peer_addr))
 	{
 		callback(false);
 		return false;
@@ -970,27 +1039,36 @@ bool tui::launch_relay(const std::shared_ptr<mqas::tools::proto::p2p::NotifyConn
 	std::function<void(std::shared_ptr<core::Connect<RelayStreamType>>)> on_connect = [msg,callback,ui](std::shared_ptr<core::Connect<RelayStreamType>> conn)
 	{
 		if (!conn) { callback(false); return; }
-		conn->make_stream([msg,callback,ui](uint64_t, std::shared_ptr<RelayStreamType> stream){
+		conn->on_close_signal.connect([callback](core::IConnect&) { callback(false); });
+		std::weak_ptr<core::Connect<RelayStreamType>> weak = conn;
+		auto open = [msg,callback,ui,weak]() {
+			auto connection = weak.lock();
+			if (!connection || connection->security_info().handshake != core::HandshakeState::Succeeded ||
+				connection->security_info().authentication != core::PeerAuthentication::CertificatePin) { callback(false); return; }
+			if (!connection->make_stream([msg,callback,ui](uint64_t, std::shared_ptr<RelayStreamType> stream){
 			if (!stream) { callback(false); return; }
 			tools::proto::relay::ReqRelay req;
-			auto token = req.mutable_token();
-			token->set_data(msg->relay_token());
-        	stream->req_change<tools::RelayStreamClient,tools::relay::ReqRelayPair>(req);
+			req.set_ticket(msg->relay_ticket());
+			if (!stream->req_change<tools::RelayStreamClient,tools::relay::ReqRelayPair>(req)) { callback(false); return; }
 			ui->relay_stream = stream->get_holds_stream<tools::RelayStreamClient>();
+			if (!ui->relay_stream) { callback(false); return; }
 			ui->relay_stream->on_connect_result.connect([callback](core::StreamVariantErrcode code,std::optional<tools::proto::relay::RespondRelay_Code> ret){
 				if(!ret.has_value() || ret.value() != tools::proto::relay::RespondRelay_Code::RespondRelay_Code_success)
 					callback(false);
 			});
 			ui->relay_stream->on_ready.connect([callback](){ callback(true); });
-		});
+			})) callback(false);
+		};
+		if (conn->security_info().handshake == core::HandshakeState::Pending)
+			conn->on_hsk_done_signal.connect([open](core::IConnect&, lsquic_hsk_status) { open(); });
+		else open();
 	};
 
 	std::function<void(const std::exception&)> exception_func = [this,callback](const std::exception&) {
 		callback(false);
 	};
-	auto relay_conf = toml::find<std::string>(*config,"relay","conf");
 	relay_engine = comm::engine_util::launch_sub_engine<RelayStreamType>(io_cxt.value().get(), relay_conf.c_str(),
-			core::EngineFlags::None, sock, on_connect, &relay_addr,exception_func);
+			core::EngineFlags::None, std::shared_ptr<io::UdpSocket>{}, on_connect, &relay_addr,exception_func);
 
 	if (!relay_engine || !relay_engine->get_engine()) return false;
 	relay_engine->get_engine()->whitelist_addr.push_back(relay_addr);
@@ -1000,6 +1078,9 @@ bool tui::launch_relay(const std::shared_ptr<mqas::tools::proto::p2p::NotifyConn
 
 void tui::clean_relay()
 {
+	++relay_generation;
+	relay_setup_pending = false;
+	if (relay_setup_timer && relay_setup_timer->is_start()) relay_setup_timer->stop();
 	if (relay_engine)
 		relay_engine->close();
 	if (relay_stream)

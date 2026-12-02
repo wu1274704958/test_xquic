@@ -6,6 +6,7 @@ import "common.proto";
 message ReqRelay{
   common.UUID token = 1;
   optional uint32 option = 2;
+  bytes ticket = 3;
 }
 
 message RespondRelay{

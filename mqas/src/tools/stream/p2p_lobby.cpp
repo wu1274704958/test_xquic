@@ -2,12 +2,15 @@
 #include "mqas/tools/model/p2p_model.h"
 #include "mqas/comm/locator.h"
 #include "mqas/io/ip.h"
+#include "mqas/tools/model/session_credential.h"
 #include <chrono>
 #include <easylogging++.h>
 
 namespace mqas::tools::p2p {
 	void P2PLobbyStream::on_read_msg_s(const std::shared_ptr<proto::p2p::ReqP2PServerReady>& msg)
 	{
+		LOG(INFO) << "p2p_ready helper_received server=" << id << " peer=" << (msg ? msg->peer_id() : 0)
+			<< " negotiation_id=" << (msg ? format_negotiation_id(msg->negotiation_id()) : "-");
 		auto model = comm::locator::inst()->get<p2p_model>();
 		const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
 		if (!model || !msg || now < 0 || msg->negotiation_id().size() != 16 ||
@@ -15,15 +18,21 @@ namespace mqas::tools::p2p {
             LOG(WARNING) << "P2P ready ignored: negotiation is unavailable or was already signaled";
             return;
         }
-		if (!model->get().visit_client_stream<P2PLobbyStream>(msg->peer_id(), [this, msg](std::shared_ptr<P2PLobbyStream> peer) {
+		const auto forwarded = model->get().visit_client_stream<P2PLobbyStream>(msg->peer_id(), [this, msg](std::shared_ptr<P2PLobbyStream> peer) {
             return peer->notify_server_ready(id, msg->negotiation_id());
-        })) LOG(WARNING) << "P2P ready could not be sent to the peer lobby stream";
+        });
+		LOG(INFO) << "p2p_ready helper_forward server=" << id << " peer=" << msg->peer_id()
+			<< " negotiation_id=" << format_negotiation_id(msg->negotiation_id()) << " queued=" << forwarded;
+		if (!forwarded) LOG(WARNING) << "P2P ready could not be sent to the peer lobby stream";
 	}
 	bool P2PLobbyStream::notify_server_ready(uint32_t server, const std::string& negotiation)
 	{
 		proto::p2p::NotifyP2PServerReady msg;
 		msg.set_peer_id(server); msg.set_negotiation_id(negotiation);
-		return send<NotifyP2PServerReadyPair>(msg);
+		const auto queued = send_lazy<NotifyP2PServerReadyPair>(msg);
+		LOG(INFO) << "p2p_ready helper_stream_write target=" << id << " stream=" << _stream << " object=" << this
+			<< " negotiation_id=" << format_negotiation_id(negotiation) << " queued=" << queued;
+		return queued;
 	}
 
 	core::StreamVariantErrcode P2PLobbyStream::on_change_msg_s(const std::shared_ptr<proto::p2p::ReqRegistePeer>& msg,

@@ -18,7 +18,7 @@ namespace mqas::tools::controller {
 		bool peer_exist(uint32_t a) const;
 		void start();
 		void submit_verify_code(uint64_t merge_id, uint32_t id, const std::shared_ptr<proto::p2p::ReqSubmitRecvPeerKeyCode>& msg);
-		void on_verify_success() const;
+		void complete(bool use_relay) const;
 		void log_path_result(const char* result) const;
 		void on_timeout() const;
 		void register_event(uint32_t id, std::function<void(const proto::p2p::NotifyConnectPeerData&)> notify_connect,
@@ -29,14 +29,13 @@ namespace mqas::tools::controller {
 		void start_ipv6(io::Timer*);
 		bool peers_available();
 		void on_step(io::Timer*);
-		void notify_success(uint32_t id) const;
+		void notify_success(uint32_t id, bool use_relay, const std::string& ticket) const;
 		void set_current_address(uint32_t id,proto::p2p::Address* addr) const;
 		void notify_failed(uint32_t id,const std::optional<std::string>& reason) const;
 		void set_reason(const std::string&);
 		bool has_relay_config() const;
 		bool always_use_relay() const;
-		void set_external_address(uint32_t id,proto::p2p::Address* addr) const;
-		void append_relay(uint32_t id,proto::p2p::NotifyConnectResult& msg) const;
+		bool relay_available() const;
 	protected:
 		const p2p::connect_cxt* _cxt;
 		io::Context* _io_cxt;

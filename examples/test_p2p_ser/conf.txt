@@ -15,7 +15,12 @@ log_config="""
 alpn="echo"
 ssl_cert_path="cert-def.pem"
 ssl_key_path="key-def.pem"
+# Configure ticket_key, instance and the Relay certificate pin to enable Relay.
 [p2p.relay]
 ip="127.0.0.1"
 port=8085
 always=false
+# ipv6_ip="::1"
+# instance="relay-local"
+# ticket_key="<64 hex digits, shared with the Relay server>"
+# server_cert_sha256="<SHA-256 fingerprint of the Relay certificate>"

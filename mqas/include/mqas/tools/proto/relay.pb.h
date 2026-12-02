@@ -834,9 +834,25 @@ class MQAS_EXTERN ReqRelay final : public ::google::protobuf::Message
 
   // accessors -------------------------------------------------------
   enum : int {
+    kTicketFieldNumber = 3,
     kTokenFieldNumber = 1,
     kOptionFieldNumber = 2,
   };
+  // bytes ticket = 3;
+  void clear_ticket() ;
+  const std::string& ticket() const;
+  template <typename Arg_ = const std::string&, typename... Args_>
+  void set_ticket(Arg_&& arg, Args_... args);
+  std::string* PROTOBUF_NONNULL mutable_ticket();
+  [[nodiscard]] std::string* PROTOBUF_NULLABLE release_ticket();
+  void set_allocated_ticket(std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const std::string& _internal_ticket() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_ticket(const std::string& value);
+  std::string* PROTOBUF_NONNULL _internal_mutable_ticket();
+
+  public:
   // .mqas.tools.proto.common.UUID token = 1;
   bool has_token() const;
   void clear_token() ;
@@ -867,7 +883,7 @@ class MQAS_EXTERN ReqRelay final : public ::google::protobuf::Message
  private:
   class _Internal;
   friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<1, 2,
+  static const ::google::protobuf::internal::TcParseTable<2, 3,
                                    1, 0,
                                    2>
       _table_;
@@ -889,6 +905,7 @@ class MQAS_EXTERN ReqRelay final : public ::google::protobuf::Message
         const ReqRelay& from_msg);
     ::google::protobuf::internal::HasBits<1> _has_bits_;
     ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::internal::ArenaStringPtr ticket_;
     ::mqas::tools::proto::common::UUID* PROTOBUF_NULLABLE token_;
     ::uint32_t option_;
     PROTOBUF_TSAN_DECLARE_MEMBER
@@ -917,7 +934,7 @@ MQAS_EXTERN extern const ::google::protobuf::internal::ClassDataFull ReqRelay_cl
 
 // .mqas.tools.proto.common.UUID token = 1;
 inline bool ReqRelay::has_token() const {
-  bool value = (_impl_._has_bits_[0] & 0x00000001u) != 0;
+  bool value = (_impl_._has_bits_[0] & 0x00000002u) != 0;
   PROTOBUF_ASSUME(!value || _impl_.token_ != nullptr);
   return value;
 }
@@ -938,16 +955,16 @@ inline void ReqRelay::unsafe_arena_set_allocated_token(
   }
   _impl_.token_ = reinterpret_cast<::mqas::tools::proto::common::UUID*>(value);
   if (value != nullptr) {
-    _impl_._has_bits_[0] |= 0x00000001u;
+    _impl_._has_bits_[0] |= 0x00000002u;
   } else {
-    _impl_._has_bits_[0] &= ~0x00000001u;
+    _impl_._has_bits_[0] &= ~0x00000002u;
   }
   // @@protoc_insertion_point(field_unsafe_arena_set_allocated:mqas.tools.proto.relay.ReqRelay.token)
 }
 inline ::mqas::tools::proto::common::UUID* PROTOBUF_NULLABLE ReqRelay::release_token() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
 
-  _impl_._has_bits_[0] &= ~0x00000001u;
+  _impl_._has_bits_[0] &= ~0x00000002u;
   ::mqas::tools::proto::common::UUID* released = _impl_.token_;
   _impl_.token_ = nullptr;
   if (::google::protobuf::internal::DebugHardenForceCopyInRelease()) {
@@ -967,7 +984,7 @@ inline ::mqas::tools::proto::common::UUID* PROTOBUF_NULLABLE ReqRelay::unsafe_ar
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:mqas.tools.proto.relay.ReqRelay.token)
 
-  _impl_._has_bits_[0] &= ~0x00000001u;
+  _impl_._has_bits_[0] &= ~0x00000002u;
   ::mqas::tools::proto::common::UUID* temp = _impl_.token_;
   _impl_.token_ = nullptr;
   return temp;
@@ -982,7 +999,7 @@ inline ::mqas::tools::proto::common::UUID* PROTOBUF_NONNULL ReqRelay::_internal_
 }
 inline ::mqas::tools::proto::common::UUID* PROTOBUF_NONNULL ReqRelay::mutable_token()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  _impl_._has_bits_[0] |= 0x00000001u;
+  _impl_._has_bits_[0] |= 0x00000002u;
   ::mqas::tools::proto::common::UUID* _msg = _internal_mutable_token();
   // @@protoc_insertion_point(field_mutable:mqas.tools.proto.relay.ReqRelay.token)
   return _msg;
@@ -999,9 +1016,9 @@ inline void ReqRelay::set_allocated_token(::mqas::tools::proto::common::UUID* PR
     if (message_arena != submessage_arena) {
       value = ::google::protobuf::internal::GetOwnedMessage(message_arena, value, submessage_arena);
     }
-    _impl_._has_bits_[0] |= 0x00000001u;
+    _impl_._has_bits_[0] |= 0x00000002u;
   } else {
-    _impl_._has_bits_[0] &= ~0x00000001u;
+    _impl_._has_bits_[0] &= ~0x00000002u;
   }
 
   _impl_.token_ = reinterpret_cast<::mqas::tools::proto::common::UUID*>(value);
@@ -1010,13 +1027,13 @@ inline void ReqRelay::set_allocated_token(::mqas::tools::proto::common::UUID* PR
 
 // optional uint32 option = 2;
 inline bool ReqRelay::has_option() const {
-  bool value = (_impl_._has_bits_[0] & 0x00000002u) != 0;
+  bool value = (_impl_._has_bits_[0] & 0x00000004u) != 0;
   return value;
 }
 inline void ReqRelay::clear_option() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.option_ = 0u;
-  _impl_._has_bits_[0] &= ~0x00000002u;
+  _impl_._has_bits_[0] &= ~0x00000004u;
 }
 inline ::uint32_t ReqRelay::option() const {
   // @@protoc_insertion_point(field_get:mqas.tools.proto.relay.ReqRelay.option)
@@ -1024,7 +1041,7 @@ inline ::uint32_t ReqRelay::option() const {
 }
 inline void ReqRelay::set_option(::uint32_t value) {
   _internal_set_option(value);
-  _impl_._has_bits_[0] |= 0x00000002u;
+  _impl_._has_bits_[0] |= 0x00000004u;
   // @@protoc_insertion_point(field_set:mqas.tools.proto.relay.ReqRelay.option)
 }
 inline ::uint32_t ReqRelay::_internal_option() const {
@@ -1034,6 +1051,71 @@ inline ::uint32_t ReqRelay::_internal_option() const {
 inline void ReqRelay::_internal_set_option(::uint32_t value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.option_ = value;
+}
+
+// bytes ticket = 3;
+inline void ReqRelay::clear_ticket() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.ticket_.ClearToEmpty();
+  _impl_._has_bits_[0] &= ~0x00000001u;
+}
+inline const std::string& ReqRelay::ticket() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:mqas.tools.proto.relay.ReqRelay.ticket)
+  return _internal_ticket();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void ReqRelay::set_ticket(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_._has_bits_[0] |= 0x00000001u;
+  _impl_.ticket_.SetBytes(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:mqas.tools.proto.relay.ReqRelay.ticket)
+}
+inline std::string* PROTOBUF_NONNULL ReqRelay::mutable_ticket()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  std::string* _s = _internal_mutable_ticket();
+  // @@protoc_insertion_point(field_mutable:mqas.tools.proto.relay.ReqRelay.ticket)
+  return _s;
+}
+inline const std::string& ReqRelay::_internal_ticket() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.ticket_.Get();
+}
+inline void ReqRelay::_internal_set_ticket(const std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_._has_bits_[0] |= 0x00000001u;
+  _impl_.ticket_.Set(value, GetArena());
+}
+inline std::string* PROTOBUF_NONNULL ReqRelay::_internal_mutable_ticket() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_._has_bits_[0] |= 0x00000001u;
+  return _impl_.ticket_.Mutable( GetArena());
+}
+inline std::string* PROTOBUF_NULLABLE ReqRelay::release_ticket() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:mqas.tools.proto.relay.ReqRelay.ticket)
+  if ((_impl_._has_bits_[0] & 0x00000001u) == 0) {
+    return nullptr;
+  }
+  _impl_._has_bits_[0] &= ~0x00000001u;
+  auto* released = _impl_.ticket_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.ticket_.Set("", GetArena());
+  }
+  return released;
+}
+inline void ReqRelay::set_allocated_ticket(std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    _impl_._has_bits_[0] |= 0x00000001u;
+  } else {
+    _impl_._has_bits_[0] &= ~0x00000001u;
+  }
+  _impl_.ticket_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.ticket_.IsDefault()) {
+    _impl_.ticket_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:mqas.tools.proto.relay.ReqRelay.ticket)
 }
 
 // -------------------------------------------------------------------

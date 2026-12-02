@@ -105,6 +105,7 @@ namespace mqas::tools::p2p {
 		std::array<uint32_t, 2> pid;
 		std::array<proto::p2p::ServerPreference, 2> server_preferences{};
 		uint32_t request_initiator = 0;
+		std::array<bool, 2> relay_capable{};
 		std::array<std::vector<std::string>, 2> ip_list;
 		std::array<uint16_t, 2> port_list;
 		std::array<std::optional<proto::p2p::Address>, 2> additional_ipv6;
@@ -191,7 +192,7 @@ namespace mqas::tools::p2p {
 			return std::dynamic_pointer_cast<T>(shared_ptr);
 		}
 		uint64_t reg_context(uint32_t self, uint32_t oth,const proto::p2p::ClientIpList& self_ip, std::weak_ptr<mqas::core::IStreamVariant> stream,const connect_cxt** out);
-		bool set_server_preference(uint64_t id, uint32_t self, proto::p2p::ServerPreference preference, bool initiator);
+		bool set_server_preference(uint64_t id, uint32_t self, proto::p2p::ServerPreference preference, bool initiator, bool relay_capable = false);
 		void track_ready(const std::string& negotiation, uint32_t server, uint32_t client, uint64_t expires_ms);
 		bool consume_ready(const std::string& negotiation, uint32_t server, uint32_t client, uint64_t now_ms);
 		/// <summary>

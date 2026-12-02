@@ -1,12 +1,20 @@
 #include "mqas/tools/stream/p2p_lobby_client.h"
 #include "mqas/core/protobuf_msg.h"
 #include "p2p_probe_path.hpp"
+#include "mqas/tools/model/session_credential.h"
 
 namespace mqas::tools::p2p {
-	void P2PLobbyClientStream::on_read_msg_s(const std::shared_ptr<proto::p2p::NotifyP2PServerReady>& msg) { on_server_ready.emit(msg); }
+	void P2PLobbyClientStream::on_read_msg_s(const std::shared_ptr<proto::p2p::NotifyP2PServerReady>& msg) {
+		LOG(INFO) << "p2p_ready client_received path=lobby self=" << id << " peer=" << (msg ? msg->peer_id() : 0)
+			<< " negotiation_id=" << (msg ? format_negotiation_id(msg->negotiation_id()) : "-");
+		on_server_ready.emit(msg);
+	}
 	bool P2PLobbyClientStream::notify_server_ready(uint32_t peer, const std::string& negotiation) {
 		proto::p2p::ReqP2PServerReady msg; msg.set_peer_id(peer); msg.set_negotiation_id(negotiation);
-		return send<ReqP2PServerReadyPair>(msg);
+		const auto queued = send<ReqP2PServerReadyPair>(msg);
+		LOG(INFO) << "p2p_ready client_send self=" << id << " peer=" << peer
+			<< " negotiation_id=" << format_negotiation_id(negotiation) << " queued=" << queued;
+		return queued;
 	}
 
 

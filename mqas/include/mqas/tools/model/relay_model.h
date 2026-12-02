@@ -13,7 +13,10 @@
 namespace mqas::tools::relay{
 
 struct peer_data{
-    ::sockaddr addr;
+    io::SocketAddress addr;
+    uint32_t holder = 0;
+    uint32_t peer = 0;
+    uint64_t expires = 0;
     boost::uuids::uuid token;
     std::weak_ptr<core::IStreamVariant> stream;
 };
@@ -32,10 +35,12 @@ enum class RelayState : uint8_t {
 
 class relay_model{
     public:
-    std::pair<RelayState,uint32_t> try_connect(const ::sockaddr& addr,const boost::uuids::uuid& token,std::weak_ptr<core::IStreamVariant> stream);
+    std::pair<RelayState,uint32_t> try_connect(const ::sockaddr& addr,const boost::uuids::uuid& token,std::weak_ptr<core::IStreamVariant> stream,
+        uint32_t holder = 0, uint32_t peer = 0, uint64_t expires = 0,
+        size_t max_waiting = 1024, size_t max_active = 1024, std::shared_ptr<core::IConnect> connection = {});
     std::weak_ptr<relay_pair> get_relay_pair(uint32_t id) const;
     bool remove_relay(uint32_t);
-    bool remove_waiting(const ::sockaddr& addr,const boost::uuids::uuid& token);
+    bool remove_waiting(const std::weak_ptr<core::IStreamVariant>& stream, const boost::uuids::uuid& token);
     template<typename T>
     std::shared_ptr<T> find_other_peer_stream(uint32_t id,std::shared_ptr<core::IStreamVariant> self) const
     {
@@ -52,7 +57,9 @@ class relay_model{
         return nullptr;
     }
     protected:
-    std::unordered_multimap<boost::uuids::uuid,peer_data> _waiting_map;
+    std::unordered_map<boost::uuids::uuid, peer_data> _waiting_map;
+    std::unordered_map<boost::uuids::uuid, uint64_t> _used_tickets;
+    std::unordered_map<const core::IConnect*, std::weak_ptr<core::IConnect>> _admitted_connections;
     std::unordered_map<uint32_t,std::shared_ptr<relay_pair>> _relay_map;
     unique_id_generator<uint32_t> _id_generator;
 };

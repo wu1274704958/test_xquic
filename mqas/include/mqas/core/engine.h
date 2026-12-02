@@ -55,6 +55,7 @@ namespace mqas::core {
 		[[nodiscard]] void* get_cxt() const;
 		[[nodiscard]] size_t datagram_buf_size() const;
 		bool write_datagram(const std::span<uint8_t>&);
+		bool write_datagram(const std::span<uint8_t>&, size_t queue_limit);
 		[[nodiscard]] bool flush_datagram() const;
 		bool write_stream(::lsquic_stream_t*,const std::span<uint8_t>&);
 		[[nodiscard]] ::lsquic_hsk_status get_hsk_status() const;
@@ -114,6 +115,7 @@ namespace mqas::core {
 		void on_write(lsquic_stream_t* lsquic_stream, [[maybe_unused]] lsquic_stream_ctx_t* lsquic_stream_ctx);
 		void on_close(lsquic_stream_t* lsquic_stream, [[maybe_unused]] lsquic_stream_ctx_t* lsquic_stream_ctx);
         void close();
+        void abort_connections() const;
 
 		//optional callback
 		void on_goaway_received(lsquic_conn_t* c);

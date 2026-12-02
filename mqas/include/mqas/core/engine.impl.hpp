@@ -222,4 +222,10 @@ void mqas::core::engine<C>::close()
 		context->process_conns();
 }
 
+ENGINE_TEMPLATE_DECL
+void mqas::core::engine<C>::abort_connections() const
+{
+    for (const auto& [id, connection] : conn_map_) connection->abort();
+}
+
 #undef ENGINE_TEMPLATE_DECL

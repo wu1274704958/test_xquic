@@ -77,12 +77,14 @@ namespace mqas::tools::p2p {
 		ready_sessions.erase(it);
 		return true;
 	}
-	bool p2p_model::set_server_preference(uint64_t id, uint32_t self, proto::p2p::ServerPreference preference, bool initiator)
+	bool p2p_model::set_server_preference(uint64_t id, uint32_t self, proto::p2p::ServerPreference preference, bool initiator, bool relay_capable)
 	{
 		auto* cxt = get_context(id);
 		if (!cxt || (self != cxt->pid[0] && self != cxt->pid[1]) ||
 			preference < proto::p2p::SERVER_NO_PREFERENCE || preference > proto::p2p::SERVER_REUSABLE) return false;
-		cxt->server_preferences[self_idx(cxt->pid, self)] = preference;
+		const auto idx = self_idx(cxt->pid, self);
+		cxt->server_preferences[idx] = preference;
+		cxt->relay_capable[idx] = relay_capable;
 		if (initiator) cxt->request_initiator = self;
 		return true;
 	}

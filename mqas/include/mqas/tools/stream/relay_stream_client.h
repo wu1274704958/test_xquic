@@ -5,6 +5,7 @@
 #include <mqas/core/pb_stream.h>
 #include <sigc++/sigc++.h>
 #include <mqas/tools/datagram_buffer.h>
+#include <mqas/io/timer.h>
 
 namespace mqas::tools{
 
@@ -17,6 +18,8 @@ RelayStreamClient(){}
 void bind(const sockaddr& addr,unsigned int flags);
 void get_sock_addr(sockaddr& addr) const;
 void get_peer_addr(sockaddr& name) const;
+void get_sock_addr(sockaddr_storage& addr) const;
+void get_peer_addr(sockaddr_storage& addr) const;
 int try_send(const std::vector<std::span<uint8_t>>& d, const sockaddr& addr);
 int try_send(const std::span<uint8_t>& d, const sockaddr& addr);
 void recv_start();
@@ -25,6 +28,7 @@ public:
 sigc::signal<void(io::UdpSocket*, const std::optional<std::span<uint8_t>>&, ssize_t nread, const sockaddr*, unsigned)> on_recv_signal;
 sigc::signal<void(core::StreamVariantErrcode,std::optional<proto::relay::RespondRelay_Code>)> on_connect_result;
 sigc::signal<void()> on_ready;
+sigc::signal<void()> on_disconnected;
 public:
 core::StreamVariantErrcode on_local_change_msg_s(const std::shared_ptr<proto::relay::ReqRelay>& req,std::vector<uint8_t> &ret_buf);
 void on_peer_change_ack_msg_s(mqas::core::StreamVariantErrcode code,const std::shared_ptr<proto::relay::RespondRelay>& msg);
@@ -33,18 +37,24 @@ void on_close();
 protected:
 void on_recv_datagram(const uint8_t* buf,size_t size);
 std::optional<uint16_t> try_load_datagram_min_size() const;
-void on_check_has_listener(io::Idle* idle);
+void drain_receive();
+void send_probe(io::Timer*);
+void send_ready();
 inline void emit_msg(const std::span<uint8_t>&) const;
 
 private:
-    uint32_t _id;
-    ::sockaddr _peer_addr;
-    ::sockaddr _bind_addr;
+    uint32_t _id = 0;
+    bool _ready = false;
+    bool _receiving = false;
+    bool _closed = false;
+    bool _signed_ticket = false;
+    bool _sent_ready = false;
+    std::shared_ptr<io::Timer> _probe_timer;
+    io::SocketAddress _peer_addr;
+    io::SocketAddress _bind_addr;
     sigc::connection _on_recv_datagram_conn;
     std::vector<uint8_t> _buffer;
     datagram_buffer _recv_buffer;
-    std::shared_ptr<io::Idle> _check_has_listener_task;
-    uint8_t _listener_count = 1;
 };
 
 }

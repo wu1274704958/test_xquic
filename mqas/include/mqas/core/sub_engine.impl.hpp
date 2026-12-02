@@ -1,4 +1,5 @@
 #pragma once
+#include <cerrno>
 #include <string_view>
 #include <mqas/comm/macro.h>
 #include <easylogging++.h>
@@ -57,6 +58,14 @@ namespace mqas::core {
 			_verify_server_cert ? PeerAuthentication::CertificatePin :
 			(_tls_context ? _tls_context->authentication() : PeerAuthentication::None));
 		init_socket(std::move(socket));
+		if constexpr (requires(const SC& value) { value.max_udp_payload(); }) {
+			const auto capacity = _socket->max_udp_payload();
+			auto& settings = (*_conf_origin)["lsquic_settings"];
+			settings["es_base_plpmtu"] = capacity;
+			settings["es_max_plpmtu"] = capacity;
+			settings["es_max_udp_payload_size_rx"] = capacity;
+			settings["es_dplpmtud"] = 0;
+		}
 		init_engine_core();
 		init_context();
 		
@@ -108,7 +117,7 @@ namespace mqas::core {
 	SUB_ENGINE_TEMPLATE_DECL
 	void sub_engine<E,ED,SC>::init_engine_core()
 	{
-		_lsquic_engine_api.ea_packets_out_ctx = _socket.get();
+		_lsquic_engine_api.ea_packets_out_ctx = this;
 		ED::instance()->fill_lsquic_engine_api(this, _engine_flags, _lsquic_engine_api,*_conf);
 
 		_lsquic_engine_api.ea_packets_out = on_packets_out;
@@ -187,6 +196,7 @@ namespace mqas::core {
 			}
 		}else
 			_socket = std::move(sock);
+		if (!_socket) throw std::invalid_argument("socket must be supplied for this engine");
 		if constexpr (requires { _socket->get_sock_addr(_local_addr.storage); }) {
             _socket->get_sock_addr(_local_addr.storage);
         } else {
@@ -251,6 +261,7 @@ namespace mqas::core {
 			if (!_tls_context) _ssl_ctx = ED::instance()->destroy_ssl_ctx(_ssl_ctx);
 			if (_recv_connection.connected())
 				_recv_connection.disconnect();
+			_transport_closed.disconnect();
 			_engine = nullptr;
 			close_timer();
 		}
@@ -296,9 +307,7 @@ namespace mqas::core {
 	{
 		if (_recv_connection.connected())
 			return;
-		_socket->recv_start();
-		auto engine_driver = ED::instance().get();
-		_recv_connection = _socket->on_recv_signal.connect([this, engine_driver](io::UdpSocket* sock, const std::optional<std::span<uint8_t>>& buf, ssize_t nread,
+		_recv_connection = _socket->on_recv_signal.connect([this](io::UdpSocket*, const std::optional<std::span<uint8_t>>& buf, ssize_t nread,
 			const sockaddr* addr, unsigned flags)
 			{
 				if (nread == 0 || addr == nullptr)
@@ -323,6 +332,15 @@ namespace mqas::core {
 				}
 #endif
 			});
+		if constexpr (requires(SC& value) { value.on_disconnected; }) {
+			_transport_closed = _socket->on_disconnected.connect([this] {
+				if (_engine && _engine_extern) {
+					_engine_extern->abort_connections();
+					process_conns_lazy();
+				}
+			});
+		}
+		_socket->recv_start();
 	}
 
 	SUB_ENGINE_TEMPLATE_DECL
@@ -356,26 +374,28 @@ namespace mqas::core {
 	int sub_engine<E, ED, SC>::on_packets_out(void* packets_out_ctx, const lsquic_out_spec* out_spec,
 			unsigned n_packets_out)
 	{
-		const auto sock = static_cast<SC*>(packets_out_ctx);
+		const auto self = static_cast<sub_engine*>(packets_out_ctx);
 
 		std::vector<std::span<uint8_t>> bufs;
-		unsigned succ_num = n_packets_out;
+		unsigned succ_num = 0;
 		for (unsigned n = 0; n < n_packets_out; ++n)
 		{
-			if (bufs.size() < out_spec[n].iovlen)
-				bufs.resize(out_spec[n].iovlen);
+			bufs.resize(out_spec[n].iovlen);
 			for (unsigned i = 0; i < out_spec[n].iovlen; ++i)
 			{
 				bufs[i] = std::span<uint8_t>(static_cast<uint8_t*>(out_spec[n].iov[i].iov_base), out_spec[n].iov[i].iov_len);
 			}
 			try {
-				sock->try_send(bufs, *out_spec[n].dest_sa);
+				const int sent = self->_socket->try_send(bufs, *out_spec[n].dest_sa);
+				if (sent <= 0) { errno = EAGAIN; break; }
+				++succ_num;
 				//LOG(DEBUG) << "packets_out send success " << " size = " << bufs[0].size() << " dest = " << io::Ip::addr2str(*out_spec[n].dest_sa) << ":" << io::Ip::addr_get_port(*out_spec[n].dest_sa);
 			}
 			catch (io::Exception& e)
 			{
-				--succ_num;
 				LOG(ERROR) << "packets_out send failed exception = " << e.what();
+				errno = e.error_code() == UV_EAGAIN ? EAGAIN : EIO;
+				break;
 			}
 		}
 		return static_cast<int>(succ_num);

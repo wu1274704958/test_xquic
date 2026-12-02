@@ -1,4 +1,5 @@
 #include "p2p_probe_path.hpp"
+#include "mqas/tools/model/session_credential.h"
 
 namespace mqas::tools::p2p {
 	P2PHelperClientStream::~P2PHelperClientStream() = default;
@@ -46,7 +47,11 @@ namespace mqas::tools::p2p {
 	void P2PHelperClientStream::report(const proto::p2p::ReqSubmitRecvPeerKeyCode& msg) {
 		if (!finished_ && msg.peer_id() == peer_) send<ReqSubmitRecvPeerKeyCodePair>(msg);
 	}
-	void P2PHelperClientStream::on_read_msg_s(const std::shared_ptr<proto::p2p::NotifyP2PServerReady>& msg) { on_server_ready.emit(msg); }
+	void P2PHelperClientStream::on_read_msg_s(const std::shared_ptr<proto::p2p::NotifyP2PServerReady>& msg) {
+		LOG(INFO) << "p2p_ready client_received path=helper peer=" << (msg ? msg->peer_id() : 0)
+			<< " negotiation_id=" << (msg ? format_negotiation_id(msg->negotiation_id()) : "-");
+		on_server_ready.emit(msg);
+	}
 	void P2PHelperClientStream::on_read_msg_s(const std::shared_ptr<proto::p2p::NotifyConnectPeerData>& msg) {
 		if (finished_ || msg->peer_id() != peer_) return;
 		on_connect_peer.emit(msg);

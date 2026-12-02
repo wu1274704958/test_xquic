@@ -1,4 +1,6 @@
 [engine_config]
+# Set to the Relay certificate SHA-256 fingerprint delivered by the helper.
+server_cert_sha256="<relay-certificate-sha256>"
 bind_ip="0.0.0.0"
 port=9090
 log_level="info"
@@ -12,11 +14,11 @@ log_config="""
    SUBSECOND_PRECISION  =  6
    PERFORMANCE_TRACKING =  true
 """
-alpn="echo"
+alpn="mqas-relay"
 ssl_cert_path="cert-def.pem"
 ssl_key_path="key-def.pem"
 [lsquic_settings]
 es_datagrams=1
-es_base_plpmtu=1600
+es_base_plpmtu=1350
 [relay]
-datagram_min_size=1500
+datagram_min_size=1200

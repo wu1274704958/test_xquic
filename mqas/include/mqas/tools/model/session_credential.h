@@ -3,8 +3,31 @@
 #include <mqas/macro.h>
 #include <array>
 #include <cstdint>
+#include <string>
+#include <string_view>
 
 namespace mqas::tools::p2p {
+inline std::string format_negotiation_id(std::string_view negotiation) {
+    constexpr char hex[] = "0123456789abcdef";
+    std::string result;
+    result.reserve(2 * negotiation.size());
+    for (const unsigned char byte : negotiation) {
+        result.push_back(hex[byte >> 4]);
+        result.push_back(hex[byte & 0x0F]);
+    }
+    return result;
+}
+inline std::string format_negotiation_id(const std::array<unsigned char, 16>& negotiation) {
+    constexpr char hex[] = "0123456789abcdef";
+    std::string result;
+    result.reserve(2 * negotiation.size());
+    for (const auto byte : negotiation) {
+        result.push_back(hex[byte >> 4]);
+        result.push_back(hex[byte & 0x0F]);
+    }
+    return result;
+}
+
 // One pair of lobby peers owns one short-lived external-PSK credential.
 // Generation and access are confined to the helper's I/O thread.
 class MQAS_EXTERN session_credential {

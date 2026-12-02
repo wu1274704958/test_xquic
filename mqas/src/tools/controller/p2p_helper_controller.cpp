@@ -1,5 +1,7 @@
 #include "mqas/tools/controller/p2p_helper_controller.h"
 #include "mqas/comm/locator.h"
+#include "mqas/io/ip.h"
+#include "../model/relay_ticket.hpp"
 #include <format>
 #include <boost/uuid/uuid.hpp>
 #include <chrono>
@@ -48,7 +50,7 @@ namespace mqas::tools::controller {
 		{
 			if (is_start())
 				stop_step();
-			on_verify_success();
+			complete(false);
 		}
 	}
 
@@ -76,10 +78,13 @@ namespace mqas::tools::controller {
 			<< " ipv6_confirmations=" << (_cxt->ipv6_probe ? confirmations(*_cxt->ipv6_probe) : 0)
 			<< " lobby_pairs=" << _cxt->lobby_probes.size()
 			<< " ipv6_started=" << _cxt->ipv6_probe.has_value()
-			<< " additional_ipv6=" << (_cxt->winner() && _cxt->winner()->path == p2p::ProbePath::AdditionalIPv6) << " result=" << result;
+			<< " additional_ipv6=" << (_cxt->winner() && _cxt->winner()->path == p2p::ProbePath::AdditionalIPv6)
+			<< " result=" << result
+			<< " negotiation_id=" << (_cxt->get_tls_credential() ?
+				p2p::format_negotiation_id(_cxt->get_tls_credential()->negotiation_id()) : "-");
 	}
 
-	void p2p_helper_controller::on_verify_success() const
+	void p2p_helper_controller::complete(bool use_relay) const
 	{
 		if (!ready())
 			return;
@@ -91,23 +96,36 @@ namespace mqas::tools::controller {
 			notify_failed(_cxt->pid[1], std::string("Unable to create session credential"));
 			return;
 		}
-		if (auto model = comm::locator::inst()->get<p2p::p2p_model>()) {
-			const auto* credential = _cxt->get_tls_credential();
-			const auto server = _cxt->select_server();
-			const auto client = p2p::other(_cxt->pid, server);
-			const auto& id = credential->negotiation_id();
-			model->get().track_ready(std::string(reinterpret_cast<const char*>(id.data()), id.size()), server, client, credential->expires_at_ms());
+		const auto* credential = _cxt->get_tls_credential();
+		const auto& nonce = credential->negotiation_id();
+		const std::string id(reinterpret_cast<const char*>(nonce.data()), nonce.size());
+		std::array<std::string, 2> tickets;
+		if (use_relay) {
+			const auto& config = _config->at("relay");
+			const auto key = toml::find<std::string>(config, "ticket_key");
+			const auto instance = toml::find<std::string>(config, "instance");
+			for (size_t i = 0; i < tickets.size(); ++i)
+				tickets[i] = relay::sign_ticket({id, _cxt->pid[i], _cxt->pid[1 - i], credential->expires_at_ms()}, key, instance);
+			if (tickets[0].empty() || tickets[1].empty()) {
+				notify_failed(_cxt->pid[0], "Unable to sign Relay ticket");
+				notify_failed(_cxt->pid[1], "Unable to sign Relay ticket");
+				return;
+			}
 		}
-		log_path_result(has_relay_config() && always_use_relay() ? "relay_selected" : "direct_selected");
-		notify_success(_cxt->pid[0]);
-		notify_success(_cxt->pid[1]);
+		if (auto model = comm::locator::inst()->get<p2p::p2p_model>()) {
+			const auto server = _cxt->select_server();
+			model->get().track_ready(id, server, p2p::other(_cxt->pid, server), credential->expires_at_ms());
+		}
+		log_path_result(use_relay ? (always_use_relay() ? "relay_selected" : "relay_fallback") : "direct_selected");
+		for (size_t i = 0; i < tickets.size(); ++i)
+			notify_success(_cxt->pid[i], use_relay, tickets[i]);
 	}
 
 	void p2p_helper_controller::on_timeout() const
 	{
 		if (!ready())
 			return;
-		log_path_result(has_relay_config() ? "relay_fallback" : "failed");
+		log_path_result("failed");
 		notify_failed(_cxt->pid[0],_reason);
 		notify_failed(_cxt->pid[1],_reason);
 	}
@@ -165,15 +183,26 @@ namespace mqas::tools::controller {
 		if (!ready())
 			return;
 		auto model = comm::locator::inst()->get<p2p::p2p_model>();
-		if (!model)
+		if (!model || !peers_available()) return;
+		if (always_use_relay()) {
+			stop_step();
+			if (relay_available()) complete(true);
+			else {
+				set_reason("Relay is unavailable or a peer does not support Relay");
+				on_timeout();
+			}
 			return;
+		}
 		auto res = model.value().get().next_cxt(_cxt->id, _cxt->pid[0]);
 		switch (res.first)
 		{
 		case p2p::StepResult::End:
-			set_reason("timeout");
-			on_timeout();
 			stop_step();
+			if (relay_available()) complete(true);
+			else {
+				set_reason("timeout");
+				on_timeout();
+			}
 			return;
 		case p2p::StepResult::None:
 			set_reason("unknow");
@@ -183,7 +212,6 @@ namespace mqas::tools::controller {
 		default:
 			break;
 		}
-		if (!peers_available()) return;
 		if (res.second) _notify_connect_signal[0](*res.second);
 		res = model->get().current_cxt(_cxt->id, _cxt->pid[1]);
 		if (res.second) _notify_connect_signal[1](*res.second);
@@ -233,21 +261,7 @@ namespace mqas::tools::controller {
 		}
 	}
 	
-	void p2p_helper_controller::set_external_address(uint32_t id,proto::p2p::Address* addr) const
-	{
-		if (!*this)
-			return;
-		auto model = comm::locator::inst()->get<p2p::p2p_model>();
-		if (!model)
-			return;
-		const auto peer = model->get()[id];
-		if (peer == nullptr)
-			return;
-		addr->set_ip(peer->ip);
-		addr->set_port(peer->port);
-	}
-
-	void p2p_helper_controller::notify_success(uint32_t id) const
+	void p2p_helper_controller::notify_success(uint32_t id, bool use_relay, const std::string& ticket) const
 	{
 		if (!peer_exist(id))
 			return;
@@ -263,9 +277,19 @@ namespace mqas::tools::controller {
 		msg.set_psk_issued_at_ms(credential->issued_at_ms());
 		msg.set_psk_expires_at_ms(credential->expires_at_ms());
 		msg.set_negotiation_id(credential->negotiation_id().data(), credential->negotiation_id().size());
-		if (has_relay_config() && always_use_relay())
-			append_relay(id,msg);
-		else{
+		if (use_relay) {
+			const auto& config = _config->at("relay");
+			auto address = toml::find<std::string>(config, "ip");
+			const auto model = comm::locator::inst()->get<p2p::p2p_model>();
+			const auto* peer = model ? model->get()[id] : nullptr;
+			if (peer && peer->ip.find(':') != std::string::npos)
+				address = toml::find_or<std::string>(config, "ipv6_ip", address);
+			msg.mutable_relay_addr()->set_ip(std::move(address));
+			msg.mutable_relay_addr()->set_port(toml::find<uint16_t>(config, "port"));
+			msg.set_use_relay(true);
+			msg.set_relay_ticket(ticket);
+			msg.set_relay_cert_sha256(toml::find<std::string>(config, "server_cert_sha256"));
+		} else {
 			auto address = msg.mutable_address();
 			auto peer_addr = msg.mutable_peer_addr();
 			if (_cxt->winner() && _cxt->winner()->path == p2p::ProbePath::AdditionalIPv6) msg.set_use_non_lobby_socket(true);
@@ -286,11 +310,6 @@ namespace mqas::tools::controller {
 		msg.set_ret(mqas::tools::proto::p2p::RetCode::failed);
 		if (reason)
 			msg.set_reason(reason.value());
-		if (has_relay_config())
-		{
-			append_relay(id,msg);
-			msg.set_is_server(id == _cxt->select_server());
-		}
 		_notify_connect_result[idx](msg);
 	}
 	bool p2p_helper_controller::peer_exist(uint32_t id) const
@@ -318,32 +337,26 @@ namespace mqas::tools::controller {
 
 	bool p2p_helper_controller::has_relay_config() const
 	{
-		return _config && _config->contains("relay") && _config->at("relay").contains("ip") && _config->at("relay").contains("port");
+		if (!_config || !_config->contains("relay")) return false;
+		const auto& relay_config = _config->at("relay");
+		const auto ip = toml::find_or<std::string>(relay_config, "ip", "");
+		const auto port = toml::find_or<int>(relay_config, "port", 0);
+		const auto ipv6 = toml::find_or<std::string>(relay_config, "ipv6_ip", "");
+		sockaddr_storage address{};
+		if (!ipv6.empty() && (ipv6.find(char(0)) != ipv6.npos ||
+			!io::Ip::str2addr_ipv6(ipv6.c_str(), port, address))) return false;
+		return port > 0 && port <= UINT16_MAX && ip.find(char(0)) == ip.npos &&
+			io::Ip::str2addr(ip.c_str(), port, address) &&
+			relay::valid_hex_key(toml::find_or<std::string>(relay_config, "ticket_key", "")) &&
+			relay::valid_hex_key(toml::find_or<std::string>(relay_config, "server_cert_sha256", "")) &&
+			!toml::find_or<std::string>(relay_config, "instance", "").empty();
 	}
 	bool p2p_helper_controller::always_use_relay() const
 	{
 		return _config && toml::find_or<bool>(*_config,"relay","always",false);
 	}
-	void p2p_helper_controller::append_relay(uint32_t id,proto::p2p::NotifyConnectResult& msg) const
+	bool p2p_helper_controller::relay_available() const
 	{
-		auto relay_addr = msg.mutable_relay_addr();
-		relay_addr->set_ip(toml::find<std::string>(*_config,"relay","ip"));
-		relay_addr->set_port(toml::find<uint16_t>(*_config,"relay","port"));
-
-		auto address = msg.mutable_address();
-		auto peer_addr = msg.mutable_peer_addr();
-
-		const auto oth_id = p2p::other(_cxt->pid, id);
-
-		set_external_address(id,address);
-		set_external_address(oth_id, peer_addr);
-
-		msg.set_use_relay(true);
-
-		auto cxt = const_cast<p2p::connect_cxt*>(_cxt);
-		
-		auto& token = cxt->get_relay_token();
-
-		msg.set_relay_token((const char*)&token.data,token.size());
+		return _cxt->relay_capable[0] && _cxt->relay_capable[1] && has_relay_config();
 	}
 }
