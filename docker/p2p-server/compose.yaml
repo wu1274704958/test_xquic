@@ -1,0 +1,18 @@
+services:
+  p2p:
+    image: mqas-p2p-server:local
+    restart: unless-stopped
+    ports:
+      - "8084:8084/udp"
+    volumes:
+      - ./p2p:/data:ro
+    command: []
+  relay:
+    image: mqas-p2p-server:local
+    restart: unless-stopped
+    entrypoint: ["/opt/app/bin/test_relay_ser"]
+    command: []
+    ports:
+      - "8085:8085/udp"
+    volumes:
+      - ./relay:/data:ro

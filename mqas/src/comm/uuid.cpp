@@ -1,3 +1,4 @@
+#include <cstring>
 #include <mqas/comm/uuid.h>
 
 namespace mqas::comm::uuid

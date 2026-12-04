@@ -30,19 +30,19 @@ std::optional<std::vector<uint8_t>> mqas::core::stream_variant_msg::generate() c
 
 std::tuple<std::optional<mqas::core::stream_variant_msg>,size_t> mqas::core::stream_variant_msg::parse_command(const std::span<const uint8_t> &buffer) {
     auto [pkg,use_len] = proto::simple_pkg<uint32_t>::parse_command(buffer);
-    if(!pkg) return {{},0};
+    if(!pkg) return {std::nullopt,0};
     std::span<uint8_t>& parameters = pkg->body;
     stream_variant_msg msg{};
     auto size = parameters.size();
     constexpr auto min_size = 9 + sizeof(uint32_t);
-    if(size < 9) return {{},0};
+    if(size < 9) return {std::nullopt,0};
     else if(size > min_size){
         auto extra_size = comm::from_big_endian<uint32_t>(std::span(&parameters[9],sizeof(uint32_t))) ;
 #if !NDEBUG
         assert(extra_size + min_size == parameters.size());
 #endif
         if(extra_size + min_size != parameters.size())
-            return {{},0};
+            return {std::nullopt,0};
         msg.extra_params = std::span<uint8_t >(&parameters[min_size],extra_size);
     }
     msg.cmd = static_cast<stream_variant_cmd>(parameters[0]);

@@ -23,7 +23,7 @@ namespace mqas::core {
 
 	SUB_ENGINE_TEMPLATE_DECL
 	sub_engine<E,ED,SC>::sub_engine(io::Context& c):io_cxt(c), _socket(nullptr),
-		_proc_conns_timer(nullptr), _engine_flags(EngineFlags::None), _local_addr({}),
+		_proc_conns_timer(nullptr), _engine_flags(EngineFlags::None), _local_addr(),
 		_lsquic_engine_api({})
 	{ _connect_peer_context.engine = this; }
 

@@ -1,3 +1,4 @@
+#include <cstring>
 #include <mqas/tools/datagram_buffer.h>
 
 

@@ -11,14 +11,14 @@ namespace mqas::core::proto {
 
     SIMPLE_PKG_TEMPLATE_DECL
     std::tuple<std::optional<mqas::core::proto::simple_pkg<LT,CST>>,size_t>  simple_pkg<LT,CST>::parse_command(const std::span<const uint8_t> &buffer) {
-        if(buffer.size() < SIZE_WITHOUT_PARAMS) return {{},0};
+        if(buffer.size() < SIZE_WITHOUT_PARAMS) return {std::nullopt,0};
         LT param_len = comm::from_big_endian<LT>(std::span<uint8_t>((uint8_t*)&buffer[0],sizeof (LT)));
         size_t all_size = param_len + SIZE_WITHOUT_PARAMS;
-        if(buffer.size() < all_size) return {{},0};
+        if(buffer.size() < all_size) return {std::nullopt,0};
         const auto checksum = calculate_checksum(std::span<const uint8_t>(buffer.data(),all_size - sizeof(CST)));
 
         if(!eq_checksum(std::span(const_cast<uint8_t*>(&buffer[all_size - sizeof(CST)]), sizeof(CST)),checksum))
-            return {{},0};
+            return {std::nullopt,0};
         simple_pkg<LT> pkg;
         if(param_len > 0)
             pkg.body = std::span(const_cast<uint8_t*>(&buffer[sizeof(LT)]),param_len);

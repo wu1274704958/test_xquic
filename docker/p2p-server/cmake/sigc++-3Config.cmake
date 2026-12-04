@@ -1,0 +1,5 @@
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(SIGC REQUIRED IMPORTED_TARGET sigc++-3.0)
+if(NOT TARGET sigc-3.0)
+    add_library(sigc-3.0 ALIAS PkgConfig::SIGC)
+endif()

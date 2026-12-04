@@ -32,7 +32,7 @@ requires requires															\
 
 ENGINE_BASE_TEMPLATE_DECL
 mqas::core::engine_base<E,ED,SC>::engine_base(io::Context& c):io_cxt(c),socket_(nullptr),
-proc_conns_timer_(nullptr),engine_flags_(EngineFlags::None),local_addr_({}),lsquic_logger_if_({}),
+proc_conns_timer_(nullptr),engine_flags_(EngineFlags::None),local_addr_(),lsquic_logger_if_({}),
 lsquic_engine_api_({}),lsquic_stream_if_({})
 {}
 

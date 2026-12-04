@@ -8,6 +8,8 @@
 #include <mqas/tools/unique_id_generator.h>
 #include <mqas/io/ip.h>
 #include <boost/uuid/uuid.hpp>
+#include <boost/uuid/uuid_hash.hpp>
+#include <boost/functional/hash.hpp>
 #include <mqas/comm/uuid.h>
 
 namespace mqas::tools::relay{
@@ -57,8 +59,8 @@ class relay_model{
         return nullptr;
     }
     protected:
-    std::unordered_map<boost::uuids::uuid, peer_data> _waiting_map;
-    std::unordered_map<boost::uuids::uuid, uint64_t> _used_tickets;
+    std::unordered_map<boost::uuids::uuid, peer_data, boost::hash<boost::uuids::uuid>> _waiting_map;
+    std::unordered_map<boost::uuids::uuid, uint64_t, boost::hash<boost::uuids::uuid>> _used_tickets;
     std::unordered_map<const core::IConnect*, std::weak_ptr<core::IConnect>> _admitted_connections;
     std::unordered_map<uint32_t,std::shared_ptr<relay_pair>> _relay_map;
     unique_id_generator<uint32_t> _id_generator;
