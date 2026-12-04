@@ -1,5 +1,6 @@
 #pragma once
 #include <uv.h>
+#include <mqas/io/tick_task.h>
 #include <memory>
 #include <mqas/macro.h>
 #include <unordered_map>
@@ -30,6 +31,7 @@ namespace mqas::io
 		void run(RunMode mode = RunMode::DEFAULT) const;
 		void run_until(std::atomic_bool&) ;
 		void stop() const;
+		void queue_tick(detail::TickTask& task);
 		[[nodiscard]] std::shared_ptr<uv_loop_t> get_loop() const;
 		template<typename H,typename ...Args>
 		requires requires(H h)
@@ -92,6 +94,7 @@ namespace mqas::io
 		}
 	protected:
 		std::shared_ptr<uv_loop_t> loop;
+		std::unique_ptr<detail::TickQueue> tick_queue_;
 		std::unordered_map<size_t,std::pair<void*,std::type_index>> handle_map;
 	};
 	

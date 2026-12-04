@@ -3,15 +3,20 @@
 //
 #include <mqas/core/connect.h>
 
-void mqas::core::IStream::on_init(::lsquic_stream_t *lsquic_stream,connect_cxt* connect_cxt, std::weak_ptr<IConnect> connect) {
-    _stream = lsquic_stream;
-    connect_cxt_ = connect_cxt;
+void mqas::core::StreamBase::on_init(::lsquic_stream_t* stream, connect_cxt* context, std::weak_ptr<IConnect> connection)
+{
+    _stream = stream;
+    connect_cxt_ = context;
+    connect = std::move(connection);
+    if (want_read_on_init_) want_read(true);
+}
+
+void mqas::core::IStream::on_init(::lsquic_stream_t* stream, connect_cxt* context, std::weak_ptr<IConnect> connection)
+{
+    StreamBase::on_init(stream, context, std::move(connection));
     reader_.lsqr_ctx = this;
     reader_.lsqr_read = reader_read;
     reader_.lsqr_size = reader_size;
-    this->connect = std::move(connect);
-    if(want_read_on_init_) want_read(true);
-    lazy_timer = connect_cxt_->engine_cxt_->io_cxt.make_handle<io::Timer>();
 }
 
 size_t mqas::core::IStream::do_read() {
@@ -63,14 +68,16 @@ void mqas::core::IStream::do_write() {
     }
 }
 
-void mqas::core::IStream::on_close() {
+void mqas::core::StreamBase::on_close() {
     is_closed_ = true;
-    if(lazy_timer)
-        connect_cxt_->engine_cxt_->io_cxt.del_handle(lazy_timer);
-    lazy_timer = nullptr;
 }
 
-void mqas::core::IStream::on_reset(StreamAspect how) {
+void mqas::core::IStream::on_close() {
+    StreamBase::on_close();
+    want_write_task_.cancel();
+}
+
+void mqas::core::StreamBase::on_reset(StreamAspect how) {
     reset_val_ = how;
 }
 
@@ -78,16 +85,18 @@ bool mqas::core::IStream::write(const std::span<uint8_t> &data) {
     if(data.empty()) return false;
     if(!want_write(true))
         return false;
-    const size_t old_len = buf_.size();
-    buf_.resize(old_len + data.size());
-    std::memcpy(&buf_[old_len],data.data(),data.size());
+    write_buf(data);
     connect_cxt_->engine_cxt_->process_conns_lazy();
     return true;
 }
 
 void mqas::core::IStream::write_buf(const std::span<uint8_t>& data)
 {
-    if (data.empty()) return;
+    if (data.empty() || is_closed_) return;
+    if (buf_write_pos && buf_write_pos >= pending_write_size()) {
+        buf_.erase(buf_.begin(), buf_.begin() + buf_write_pos);
+        buf_write_pos = 0;
+    }
     const size_t old_len = buf_.size();
     buf_.resize(old_len + data.size());
     std::memcpy(&buf_[old_len], data.data(), data.size());
@@ -95,27 +104,34 @@ void mqas::core::IStream::write_buf(const std::span<uint8_t>& data)
 
 void mqas::core::IStream::want_write_lazy(bool v)
 {
-    if (buf_.empty()) return;
-    if(lazy_timer_started) return;
-    lazy_timer_started = true;
-    lazy_timer->start([this,v](io::Timer* t){
-        lazy_timer_started = false;
-        t->stop();
-        if (v && buf_.empty()) return;
-        want_write(v);
-    },0,0);
+    if (!_stream || is_closed_) return;
+    deferred_want_write_ = v;
+    connect_cxt_->engine_cxt_->io_cxt.queue_tick(want_write_task_);
 }
 
-void mqas::core::IStream::write_lazy(const std::span<uint8_t>& data)
+void mqas::core::IStream::apply_want_write()
 {
+    if (deferred_want_write_ && !pending_write_size()) return;
+    if (want_write(deferred_want_write_) && deferred_want_write_)
+        connect_cxt_->engine_cxt_->process_conns_lazy();
+}
+
+bool mqas::core::IStream::write_lazy(const std::span<uint8_t>& data)
+{
+    if (data.empty() || is_closed_ || !_stream) return false;
     write_buf(data);
     want_write_lazy(true);
-    connect_cxt_->engine_cxt_->process_conns_lazy();
+    return true;
+}
+
+size_t mqas::core::IStream::pending_write_size() const
+{
+    return buf_.size() - buf_write_pos;
 }
 
 size_t mqas::core::IStream::reader_read(void *lsqr_ctx, void *buf, size_t count) {
     const auto self = static_cast<IStream*>(lsqr_ctx);
-    const auto rsz = self->buf_.size() - self->buf_write_pos;
+    const auto rsz = self->pending_write_size();
     auto const sz = rsz > count ? count : rsz;
     std::memcpy(buf,self->buf_.data() + self->buf_write_pos,sz);
     self->buf_write_pos += sz;
@@ -124,19 +140,24 @@ size_t mqas::core::IStream::reader_read(void *lsqr_ctx, void *buf, size_t count)
 
 size_t mqas::core::IStream::reader_size(void *lsqr_ctx) {
     const auto self = static_cast<IStream*>(lsqr_ctx);
-    return self->buf_.size() - self->buf_write_pos;
+    return self->pending_write_size();
 }
 
 size_t mqas::core::IStream::read_func(void *ctx, const unsigned char *buf, size_t len, [[maybe_unused]] int fin) {
     const auto self = static_cast<IStream*>(ctx);
-    if(len == 0) return len;
+    if (len == 0) return len;
+    if (self->buf_read_pos && self->buf_read_pos >= self->unread_size()) {
+        self->read_buf_.erase(self->read_buf_.begin(), self->read_buf_.begin() + self->buf_read_pos);
+        self->buf_read_pos = 0;
+    }
     const size_t old_len = self->read_buf_.size();
     self->read_buf_.resize(old_len + len);
     std::memcpy(&self->read_buf_[old_len],buf,len);
     return len;
 }
 
-bool mqas::core::IStream::want_read(bool f) const {
+bool mqas::core::StreamBase::want_read(bool f) const {
+    if (!_stream || is_closed_) return false;
     if(lsquic_stream_wantread(_stream,f ? 1 : 0) == -1) {
         LOG(ERROR) << "Stream "<< _stream <<" want read get error " << errno;
         return false;
@@ -145,7 +166,8 @@ bool mqas::core::IStream::want_read(bool f) const {
     return true;
 }
 
-bool mqas::core::IStream::close() {
+bool mqas::core::StreamBase::close() {
+    if (!_stream || is_closed_) return false;
     if(lsquic_stream_close(_stream) == -1) {
         LOG(ERROR) << "Stream "<< _stream <<" close get error " << errno;
         return false;
@@ -153,7 +175,8 @@ bool mqas::core::IStream::close() {
     return true;
 }
 
-bool mqas::core::IStream::want_write(bool f) const {
+bool mqas::core::StreamBase::want_write(bool f) const {
+    if (!_stream || is_closed_) return false;
     if(lsquic_stream_wantwrite(_stream,f ? 1 : 0) == -1) {
         LOG(ERROR) << "Stream "<< _stream <<" want write get error " << errno;
         return false;
@@ -162,7 +185,8 @@ bool mqas::core::IStream::want_write(bool f) const {
     return true;
 }
 
-bool mqas::core::IStream::shutdown(StreamAspect how) {
+bool mqas::core::StreamBase::shutdown(StreamAspect how) {
+    if (!_stream || is_closed_) return false;
     if(lsquic_stream_shutdown(_stream,static_cast<int>(how)) == -1) {
         LOG(ERROR) << "Stream "<< _stream <<" shutdown " << static_cast<int>(how) << " get error " << errno;
         return false;
@@ -199,7 +223,7 @@ std::span<const uint8_t> mqas::core::IStream::read_all() {
 
 std::span<const uint8_t> mqas::core::IStream::read_uncheck(size_t sz) {
     std::span<const uint8_t> span(&read_buf_[buf_read_pos],sz);
-    move_read_pos_uncheck(sz);
+    buf_read_pos += sz;
     return span;
 }
 
@@ -212,16 +236,16 @@ void mqas::core::IStream::move_read_pos_uncheck(size_t sz) {
     }
 }
 
-void *mqas::core::IStream::get_cxt() const {
+void *mqas::core::StreamBase::get_cxt() const {
     return cxt_;
 }
 
-::lsquic_stream* mqas::core::IStream::get_origin() const
+::lsquic_stream* mqas::core::StreamBase::get_origin() const
 {
     return _stream;
 }
 
-void mqas::core::IStream::set_cxt(void *c) {
+void mqas::core::StreamBase::set_cxt(void *c) {
     cxt_ = c;
 }
 
@@ -232,18 +256,11 @@ std::span<const uint8_t> mqas::core::IStream::read_all_not_move() const {
     return span;
 }
 
-bool mqas::core::IStream::flush() const {
+bool mqas::core::StreamBase::flush() const {
+    if (!_stream || is_closed_) return false;
     if(lsquic_stream_flush(_stream) == -1) {
         LOG(ERROR) << "Stream "<< _stream <<" flush get error " << errno;
         return false;
     }
     return true;
 }
-
-void mqas::core::IStream::append_unread(const std::span<uint8_t> &d) {
-    const size_t old_len = read_buf_.size();
-    read_buf_.resize(old_len + d.size());
-    std::memcpy(&read_buf_[old_len],d.data(),d.size());
-}
-
-

@@ -33,3 +33,8 @@ add_test(NAME mqas_quic_external_psk COMMAND mqas_quic_external_psk)
 set_tests_properties(mqas_quic_external_psk PROPERTIES TIMEOUT 15)
 add_test(NAME mqas_quic_external_psk_retry COMMAND mqas_quic_external_psk)
 set_tests_properties(mqas_quic_external_psk_retry PROPERTIES TIMEOUT 15 ENVIRONMENT "LSQUIC_FORCE_RETRY=1")
+
+add_executable(mqas_tick_tasks test_tick_tasks.cpp)
+target_link_libraries(mqas_tick_tasks PRIVATE mqas)
+add_test(NAME mqas_tick_tasks COMMAND mqas_tick_tasks)
+set_tests_properties(mqas_tick_tasks PROPERTIES TIMEOUT 10)

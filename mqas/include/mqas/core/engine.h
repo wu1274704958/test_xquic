@@ -20,6 +20,7 @@ namespace mqas::core {
 	class MQAS_EXTERN IConnect {
 	public:
 		sigc::signal<void(const uint8_t*, size_t)> on_recv_datagram_signal;
+		sigc::signal<void()> on_datagram_writable;
 		sigc::signal<void(IConnect&)> on_close_signal;
 		sigc::signal<void(IConnect&,::lsquic_hsk_status)> on_hsk_done_signal;
 		void init(::lsquic_conn_t* conn, std::shared_ptr<engine_cxt> cxt);
@@ -80,6 +81,7 @@ namespace mqas::core {
 		std::shared_ptr<engine_cxt> engine_cxt_;
 		std::vector<uint8_t> datagram_buf_;
 		std::queue<short> datagram_queue_;
+		size_t datagram_blocked_limit_ = 0;
 		size_t datagram_buf_write_p_ = 0;
 		::lsquic_hsk_status hsk_status_ = ::lsquic_hsk_status::LSQ_HSK_FAIL;
 		std::atomic<unsigned> security_state_{0};

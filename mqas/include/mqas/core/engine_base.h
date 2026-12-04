@@ -93,6 +93,10 @@ namespace mqas::core
 	protected:
 		std::shared_ptr<SC> socket_;
 		io::Timer* proc_conns_timer_;
+		mutable io::detail::TickTask process_task_{
+			io::detail::TickPriority::ProcessConnections, this,
+			[](void* owner) { static_cast<engine_base*>(owner)->process_conns(); }
+		};
 		std::shared_ptr<engine_config> conf_;
 		std::shared_ptr<toml::value> conf_origin_;
 		EngineSettingsHash settings_hash_{};

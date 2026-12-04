@@ -18,18 +18,41 @@
 namespace mqas::core {
 
 
+    class IStreamVariant;
+
     class MQAS_EXTERN IStreamVariantMgr : public IStream {
     public:
         virtual void on_req_quit() = 0;
+        [[nodiscard]] virtual bool is_current_stream(const IStreamVariant& stream) const = 0;
+        [[nodiscard]] virtual bool is_active_stream(const IStreamVariant& stream) const = 0;
         //-1 error; 0 success; 1 success but not write;2 write but failed
-        virtual int on_send_sv_msg(const stream_variant_msg& msg, std::vector<uint8_t>& buf) = 0;
+        virtual int on_send_sv_msg(const stream_variant_msg& msg, std::vector<uint8_t>& buf, bool lazy = false) = 0;
         virtual size_t on_read(const std::span<const uint8_t>& current) = 0;
     };
 
-    class MQAS_EXTERN IStreamVariant : public IStream {
+    class MQAS_EXTERN IStreamVariant : public StreamBase {
     public:
-        //interface
+        size_t do_read();
+        void do_write();
+        bool write(const std::span<uint8_t>& data);
+        void write_buf(const std::span<uint8_t>& data);
+        bool write_lazy(const std::span<uint8_t>& data);
+        void want_write_lazy(bool enabled);
+        bool want_read(bool enabled) const;
+        bool want_write(bool enabled) const;
+        bool flush() const;
+        bool shutdown(StreamAspect how);
+        bool close();
+        [[nodiscard]] size_t pending_write_size() const;
+        [[nodiscard]] bool has_unread_data() const;
+        [[nodiscard]] size_t unread_size() const;
+        [[nodiscard]] std::span<const uint8_t> read_all_not_move() const;
+        std::span<const uint8_t> read(size_t size);
+        std::span<const uint8_t> read_all();
+        void clear_read_buf();
+        size_t on_read(const std::span<const uint8_t>& data);
 
+        //interface
         StreamVariantErrcode on_change(const std::span<uint8_t> &params,
                                                    std::vector<uint8_t> &ret_buf);
         StreamVariantErrcode on_local_change(const std::span<uint8_t>& params,
@@ -40,27 +63,36 @@ namespace mqas::core {
         bool req_quit(const std::span<uint8_t> &d={},bool lazy = false);
         [[nodiscard]] bool isWaitingPeerChangeAck() const;
         void setWaitingPeerChangeAck(bool isWaitPeerChangeRet);
+        [[nodiscard]] bool is_active() const {
+            const auto outer = _outer.lock();
+            return outer && outer->is_active_stream(*this);
+        }
         [[nodiscard]] size_t getStreamTag() const;
         void setStreamTag(size_t streamTag);
         virtual void on_req_quit();
         [[nodiscard]] std::shared_ptr<IStreamVariantMgr> get_outer() const;
         void set_outer(std::weak_ptr<IStreamVariantMgr> outer);
+    private:
+        [[nodiscard]] std::shared_ptr<IStreamVariantMgr> current_outer() const;
+
     protected:
         bool _is_waiting_peer_change_ack:1 = false;
         size_t _stream_tag = 0;
         std::weak_ptr<IStreamVariantMgr> _outer;
     };
 
+    static_assert(StreamInterface<IStreamVariant>);
+
     template<typename T>
     concept variability_stream_pair_require = requires {
         requires std::is_default_constructible_v<typename T::STREAM_TYPE>;
-        requires std::is_base_of_v<IStreamVariant,typename T::STREAM_TYPE>;
+        requires std::is_base_of_v<IStreamVariant, typename T::STREAM_TYPE> && StreamInterface<typename T::STREAM_TYPE>;
         requires HasStreamTag<T>;
     };
     template<typename T>
     concept variability_stream_require = requires {
         requires std::is_default_constructible_v<T>;
-        requires std::is_base_of_v<IStreamVariant,T>;
+        requires std::is_base_of_v<IStreamVariant, T> && StreamInterface<T>;
     };
 
     enum class variant_stream_state : uint8_t
@@ -71,7 +103,9 @@ namespace mqas::core {
         active = 3,
         half_active = 4, // skip and after manual send ack
         quit_wait_ack = 5,
-        half_quit = 6 // skip and after manual send ack
+        half_quit = 6, // skip and after manual send ack
+        negotiating,
+        closing
     };
 
     template<typename ... S>
@@ -86,26 +120,16 @@ namespace mqas::core {
         sigc::signal<void(std::shared_ptr<IStreamVariant>)> on_pause_stream_signal;
         sigc::signal<void(std::shared_ptr<IStreamVariant>)> on_close_signal;
         size_t do_read();
-        size_t do_read_shell();
-        size_t do_read_hold();
+        void drain_held_data();
         void do_write();
         void on_close();
         void on_reset(StreamAspect how);
         //operator functions
         template <bool Lazy = false>
         bool write(const std::span<uint8_t>&);
-        bool want_read(bool) const;
-        bool want_write(bool) const;
 
         [[nodiscard]] void* get_cxt() const;
         void set_cxt(void*);
-        void clear_read_buf();
-        [[nodiscard]] bool has_unread_data() const;
-        std::span<const uint8_t> read(size_t sz);
-        std::span<const uint8_t> read_all();
-        [[nodiscard]] std::span<const uint8_t> read_all_not_move() const;
-        [[nodiscard]] size_t  unread_size() const;
-
         size_t on_read(const std::span<const uint8_t>& current) override;
         void on_peer_change_ack(StreamVariantErrcode code,const std::span<uint8_t>& params);
         StreamVariantErrcode change_to(size_t tag,const std::span<uint8_t>& change_params,
@@ -135,9 +159,6 @@ namespace mqas::core {
         void setWaitingPeerChangeAck(bool v);
         [[nodiscard]] size_t get_current_stream_tag() const { return _stream_tag; }
     protected:
-        template<typename CS>
-        requires (std::is_base_of_v<IStream,CS>)
-        size_t do_read_curr(CS& cs);
         template<typename CS, typename F,typename ... Ss>
         requires requires{
             requires variability_stream_require<CS> && variability_stream_pair_require<F>;
@@ -161,9 +182,6 @@ namespace mqas::core {
         template<typename CS>
         requires variability_stream_require<CS>
         bool req_change_to([[maybe_unused]] const std::span<uint8_t>& change_params);
-        template<typename CS>
-        requires (std::is_base_of_v<IStream,CS>)
-        void hold_stream_unread_moveto_shell(CS& cs);
         StreamVariantErrcode try_push_curr_stream();
         
         template<typename SP>
@@ -174,9 +192,13 @@ namespace mqas::core {
         requires variability_stream_pair_require<SP>
         void set_curr_stream(std::shared_ptr<IStreamVariant> stream);
 
+        void dispatch_read_buffer();
+        [[nodiscard]] bool is_current_stream(const IStreamVariant& stream) const override;
+        [[nodiscard]] bool is_active_stream(const IStreamVariant& stream) const override;
+        void abort_change();
         void on_req_quit() override;
         //-1 error; 0 success; 1 success but not write;2 write but failed
-        int on_send_sv_msg(const stream_variant_msg& msg,std::vector<uint8_t>& buf) override;
+        int on_send_sv_msg(const stream_variant_msg& msg,std::vector<uint8_t>& buf,bool lazy) override;
     protected:
             std::variant<std::monostate,typename std::shared_ptr<typename S::STREAM_TYPE> ...> _stream_var;
             std::stack<std::pair<size_t,std::shared_ptr<IStreamVariant>>> _stack;

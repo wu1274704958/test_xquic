@@ -227,6 +227,9 @@ namespace mqas::core {
 	SUB_ENGINE_TEMPLATE_DECL
 	void sub_engine<E,ED,SC>::close_timer()
 	{
+		_transport_writable.disconnect();
+		retry_unsent_ = false;
+		process_task_.cancel();
 		if (_proc_conns_timer)
 		{
 			_proc_conns_timer->stop();
@@ -248,6 +251,7 @@ namespace mqas::core {
 			context->process_conns_lazy = {};
 		}
 		_engine_extern.reset();
+		close_timer();
 	}
 
 	SUB_ENGINE_TEMPLATE_DECL
@@ -263,14 +267,13 @@ namespace mqas::core {
 				_recv_connection.disconnect();
 			_transport_closed.disconnect();
 			_engine = nullptr;
-			close_timer();
 		}
 	}
 	SUB_ENGINE_TEMPLATE_DECL
 	void sub_engine<E,ED,SC>::process_conns() const
 	{
+		if (!_proc_conns_timer || !_engine) return;
 		_proc_conns_timer->stop();
-		if (_engine == nullptr) return;
 		int diff;
 		::lsquic_engine_process_conns(_engine);
 		if (::lsquic_engine_earliest_adv_tick(_engine, &diff)) {
@@ -289,18 +292,23 @@ namespace mqas::core {
 				timeout = LSQUIC_DF_CLOCK_GRANULARITY / 1000;
 			_proc_conns_timer->start([this](io::Timer* t)
 				{
-					this->process_conns();
+					this->process_conns_lazy();
 				}, timeout, 0);
 		}
 	}
 	SUB_ENGINE_TEMPLATE_DECL
 	void sub_engine<E,ED,SC>::process_conns_lazy() const
 	{
-		_proc_conns_timer->stop();
-		_proc_conns_timer->start([this](io::Timer* t)
-			{
-				this->process_conns();
-			}, 0, 0);
+		if (_engine && _proc_conns_timer)
+			io_cxt.queue_tick(process_task_);
+	}
+	SUB_ENGINE_TEMPLATE_DECL
+	void sub_engine<E,ED,SC>::process_deferred_conns()
+	{
+		if (!_proc_conns_timer || !_engine) return;
+		if (std::exchange(retry_unsent_, false))
+			::lsquic_engine_send_unsent_packets(_engine);
+		process_conns();
 	}
 	SUB_ENGINE_TEMPLATE_DECL
 	void sub_engine<E,ED,SC>::start_recv()
@@ -338,6 +346,13 @@ namespace mqas::core {
 					_engine_extern->abort_connections();
 					process_conns_lazy();
 				}
+			});
+		}
+		if constexpr (requires(SC& value) { value.on_writable; }) {
+			_transport_writable = _socket->on_writable.connect([this] {
+				// The outer engine is still generating a DATAGRAM frame here.
+				retry_unsent_ = true;
+				process_conns_lazy();
 			});
 		}
 		_socket->recv_start();

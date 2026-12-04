@@ -103,7 +103,7 @@ namespace mqas::tools::p2p {
 	void P2PLobbyStream::on_close()
 	{
 		try_unregiste();
-		IStream::on_close();
+		StreamBase::on_close();
 	}
 
 	void P2PLobbyStream::try_unregiste()

@@ -64,6 +64,7 @@ namespace mqas::core {
 		void init_config(const toml::value& config, const char* conf_file, core::EngineFlags engine_flags);
 		bool has_engine_setting() const;
 		void close_timer();
+		void process_deferred_conns();
 		///// lsquic event
 		void on_new_conn_s(void* stream_if_ctx, lsquic_conn_t* lsquic_conn) override;
 		void on_conn_closed_s(lsquic_conn_t* lsquic_conn) override;
@@ -89,7 +90,13 @@ namespace mqas::core {
 	protected:
 		std::shared_ptr<SC> _socket;
 		sigc::connection _transport_closed;
+		sigc::connection _transport_writable;
+		bool retry_unsent_ = false;
 		io::Timer* _proc_conns_timer;
+		mutable io::detail::TickTask process_task_{
+			io::detail::TickPriority::ProcessConnections, this,
+			[](void* owner) { static_cast<sub_engine*>(owner)->process_deferred_conns(); }
+		};
 		std::shared_ptr<engine_config> _conf;
 		std::shared_ptr<toml::value> _conf_origin;
 		EngineSettingsHash _settings_hash{};

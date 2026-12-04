@@ -22,6 +22,7 @@ namespace mqas::tools{
         const auto engine = connect_cxt_->engine_cxt_->engine.lock();
         const auto config = connect_cxt_->config ? connect_cxt_->config : engine ? engine->get_config() : nullptr;
         if (!config) return reject();
+        _datagram_queue_limit = relay::read_datagram_queue_limit(*config);
         const auto key = toml::find_or<std::string>(*config, "relay", "ticket_key", "");
         const auto instance = toml::find_or<std::string>(*config, "relay", "instance", "");
         const auto ticket = relay::verify_ticket(req->ticket(), key, instance);
@@ -179,7 +180,7 @@ namespace mqas::tools{
             ptr->close();
         if(_on_recv_datagram_conn)
             _on_recv_datagram_conn.disconnect();
-        IStream::on_close();
+        StreamBase::on_close();
     }
 
     void RelayStream::reg_on_recv_datagram()
@@ -199,7 +200,7 @@ namespace mqas::tools{
         std::span<uint8_t> packet(const_cast<uint8_t*>(buf), size);
         if (_virtual_self_port && size == 1200 && std::all_of(packet.begin(), packet.end(), [](auto b) { return b == 0; })) {
             _probe_received = true;
-            if (auto conn = connect.lock(); conn && conn->write_datagram(packet, 64))
+            if (auto conn = connect.lock(); conn && conn->write_datagram(packet, _datagram_queue_limit))
                 (void)conn->flush_datagram();
             return;
         }
@@ -207,7 +208,7 @@ namespace mqas::tools{
         if (!_ready || !peer || !peer->_ready) return;
         const auto conn = peer->connect.lock();
         if (!conn) { close(); return; }
-        if (conn->write_datagram(packet, 64)) (void)conn->flush_datagram();
+        if (conn->write_datagram(packet, peer->_datagram_queue_limit)) (void)conn->flush_datagram();
     }
 
     std::optional<uint16_t> RelayStream::try_load_datagram_min_size() const

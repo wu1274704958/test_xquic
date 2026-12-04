@@ -1,6 +1,7 @@
 #pragma once
 
 #include <mqas/macro.h>
+#include <mqas/tools/relay_queue_config.h>
 #include <mqas/core/pb_stream.h>
 #include "MsgDef.h"
 #include <mqas/io/timer.h>
@@ -29,6 +30,7 @@ class MQAS_EXTERN RelayStream : public core::ProtoBufStream<RelayStream,
 
     private:
     uint32_t _id = 0;
+    size_t _datagram_queue_limit = relay::default_datagram_queue_limit;
     io::SocketAddress _addr;
     boost::uuids::uuid _token{};
     std::weak_ptr<RelayStream> _other_peer;

@@ -258,6 +258,7 @@ void mqas::core::engine_base<E,ED,SC>::close_socket()
 ENGINE_BASE_TEMPLATE_DECL
 void mqas::core::engine_base<E,ED,SC>::close_timer()
 {
+	process_task_.cancel();
 	if (proc_conns_timer_)
 	{
 		proc_conns_timer_->stop();
@@ -285,13 +286,13 @@ ENGINE_BASE_TEMPLATE_DECL
 mqas::core::engine_base<E,ED,SC>::~engine_base()
 {
 	close();
+	close_timer();
 	close_ssl_ctx();
 	if (engine_)
 		::lsquic_engine_destroy(engine_);
 	if (recv_connection_.connected())
 		recv_connection_.disconnect();
 	close_socket();
-	close_timer();
 }
 
 ENGINE_BASE_TEMPLATE_DECL
@@ -403,8 +404,8 @@ void mqas::core::engine_base<E,ED,SC>::on_close_s(lsquic_stream_t* lsquic_stream
 ENGINE_BASE_TEMPLATE_DECL
 void mqas::core::engine_base<E,ED,SC>::process_conns() const
 {
+	if (!proc_conns_timer_ || !engine_) return;
 	proc_conns_timer_->stop();
-	if (engine_ == nullptr) return;
 	int diff;
 	::lsquic_engine_process_conns(engine_);
 	if (::lsquic_engine_earliest_adv_tick(engine_, &diff)) {
@@ -423,18 +424,15 @@ void mqas::core::engine_base<E,ED,SC>::process_conns() const
 			timeout = LSQUIC_DF_CLOCK_GRANULARITY / 1000;
 		proc_conns_timer_->start([this](io::Timer* t)
 		{
-			this->process_conns();
+			this->process_conns_lazy();
 		},timeout,0);
 	}
 }
 ENGINE_BASE_TEMPLATE_DECL
 void mqas::core::engine_base<E,ED,SC>::process_conns_lazy() const
 {
-    proc_conns_timer_->stop();
-    proc_conns_timer_->start([this](io::Timer* t)
-        {
-            this->process_conns();
-        },0,0);
+	if (engine_ && proc_conns_timer_)
+		io_cxt.queue_tick(process_task_);
 }
 ENGINE_BASE_TEMPLATE_DECL
 std::shared_ptr<E> mqas::core::engine_base<E,ED,SC>::get_engine() const

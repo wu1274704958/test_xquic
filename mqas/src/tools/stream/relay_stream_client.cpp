@@ -31,6 +31,9 @@ namespace mqas::tools {
             on_connect_result.emit(core::StreamVariantErrcode::failed, std::nullopt);
             return;
         }
+        const auto engine = connect_cxt_->engine_cxt_->engine.lock();
+        const auto config = connect_cxt_->config ? connect_cxt_->config : engine ? engine->get_config() : nullptr;
+        if (config) _datagram_queue_limit = relay::read_datagram_queue_limit(*config);
         _id = msg->id();
         if (_signed_ticket && !conn->set_min_datagram_size(1200)) {
             on_connect_result.emit(core::StreamVariantErrcode::failed, std::nullopt);
@@ -39,6 +42,10 @@ namespace mqas::tools {
         if (!_signed_ticket)
             if (auto min_size = try_load_datagram_min_size()) conn->set_min_datagram_size(*min_size);
         _on_recv_datagram_conn = conn->on_recv_datagram_signal.connect(sigc::mem_fun(*this, &RelayStreamClient::on_recv_datagram));
+        _on_datagram_writable_conn = conn->on_datagram_writable.connect([weak = weak_from_this()] {
+            const auto self = std::static_pointer_cast<RelayStreamClient>(weak.lock());
+            if (self && self->_ready && !self->_closed) self->on_writable.emit();
+        });
         if (_signed_ticket) {
             _probe_timer = connect_cxt_->engine_cxt_->io_cxt.make_shared<io::Timer>();
             _probe_timer->start(std::bind_front(&RelayStreamClient::send_probe, this), 0, 250);
@@ -49,7 +56,7 @@ namespace mqas::tools {
     void RelayStreamClient::send_probe(io::Timer*)
     {
         std::array<uint8_t, 1200> probe{};
-        if (auto conn = connect.lock(); conn && conn->write_datagram(probe, 64))
+        if (auto conn = connect.lock(); conn && conn->write_datagram(probe, _datagram_queue_limit))
             (void)conn->flush_datagram();
     }
 
@@ -96,7 +103,7 @@ namespace mqas::tools {
         if (!_ready || _closed || data.empty() ||
             (_signed_ticket && !io::Ip::compare_ip(_peer_addr, addr))) return 0;
         auto conn = connect.lock();
-        if (!conn || !conn->write_datagram(data, 64) || !conn->flush_datagram()) return 0;
+        if (!conn || !conn->write_datagram(data, _datagram_queue_limit) || !conn->flush_datagram()) return 0;
         return static_cast<int>(data.size());
     }
 
@@ -112,10 +119,11 @@ namespace mqas::tools {
         _id = 0;
         _ready = false;
         _on_recv_datagram_conn.disconnect();
+        _on_datagram_writable_conn.disconnect();
         if (_probe_timer) _probe_timer->stop();
         _recv_buffer = {};
         on_disconnected.emit();
-        IStream::on_close();
+        StreamBase::on_close();
     }
 
     void RelayStreamClient::on_recv_datagram(const uint8_t* buf, size_t size)

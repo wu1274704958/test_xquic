@@ -107,7 +107,7 @@ public:
     void on_close() {
         release_stream_id();
         _connected = false;
-        core::IStream::on_close();
+        core::StreamBase::on_close();
     }
     sigc::signal<void(const std::string&)> on_rejected_signal;
     uint32_t local_stream_id() const { return _local_stream_id; }

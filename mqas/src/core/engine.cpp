@@ -55,6 +55,10 @@ namespace mqas::core{
 			datagram_buf_.clear();
 			::lsquic_conn_want_datagram_write(conn_,0);
 		}
+        if (datagram_blocked_limit_ && datagram_queue_.size() < datagram_blocked_limit_) {
+            datagram_blocked_limit_ = 0;
+            on_datagram_writable.emit();
+        }
 		return static_cast<ssize_t>(dg_sz);
 	}
 	void IConnect::on_datagram(const void* buf, size_t size)
@@ -91,8 +95,14 @@ namespace mqas::core{
     }
     bool IConnect::write_datagram(const std::span<uint8_t>& data, size_t queue_limit)
     {
-        if (data.empty() || data.size() > INT16_MAX || datagram_queue_.size() >= queue_limit)
+        if (data.empty() || data.size() > INT16_MAX || queue_limit == 0)
             return false;
+        if (datagram_queue_.size() >= queue_limit) {
+            if (!on_datagram_writable.empty() &&
+                (datagram_blocked_limit_ == 0 || queue_limit < datagram_blocked_limit_))
+                datagram_blocked_limit_ = queue_limit;
+            return false;
+        }
         if(!datagram_supported_)
         {
             LOG(ERROR) << "datagram not supported !!!";

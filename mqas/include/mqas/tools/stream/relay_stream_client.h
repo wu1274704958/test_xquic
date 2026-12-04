@@ -1,6 +1,7 @@
 #pragma once
 
 #include <mqas/macro.h>
+#include <mqas/tools/relay_queue_config.h>
 #include <mqas/tools/stream/MsgDef.h>
 #include <mqas/core/pb_stream.h>
 #include <sigc++/sigc++.h>
@@ -28,6 +29,7 @@ public:
 sigc::signal<void(io::UdpSocket*, const std::optional<std::span<uint8_t>>&, ssize_t nread, const sockaddr*, unsigned)> on_recv_signal;
 sigc::signal<void(core::StreamVariantErrcode,std::optional<proto::relay::RespondRelay_Code>)> on_connect_result;
 sigc::signal<void()> on_ready;
+sigc::signal<void()> on_writable;
 sigc::signal<void()> on_disconnected;
 public:
 core::StreamVariantErrcode on_local_change_msg_s(const std::shared_ptr<proto::relay::ReqRelay>& req,std::vector<uint8_t> &ret_buf);
@@ -44,6 +46,7 @@ inline void emit_msg(const std::span<uint8_t>&) const;
 
 private:
     uint32_t _id = 0;
+    size_t _datagram_queue_limit = relay::default_datagram_queue_limit;
     bool _ready = false;
     bool _receiving = false;
     bool _closed = false;
@@ -53,6 +56,7 @@ private:
     io::SocketAddress _peer_addr;
     io::SocketAddress _bind_addr;
     sigc::connection _on_recv_datagram_conn;
+    sigc::connection _on_datagram_writable_conn;
     std::vector<uint8_t> _buffer;
     datagram_buffer _recv_buffer;
 };

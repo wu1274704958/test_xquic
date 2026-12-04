@@ -68,7 +68,7 @@ namespace mqas::core {
     MQAS_PB_STREAM_TEMPLATE_DECL
     void ProtoBufStream<S,M...>::on_init(::lsquic_stream_t* lsquic_stream,connect_cxt* connect_cxt, std::weak_ptr<IConnect> connect)
     {
-        IStream::on_init(lsquic_stream,connect_cxt,std::move(connect));
+        StreamBase::on_init(lsquic_stream,connect_cxt,std::move(connect));
         init_msg_parsers();
     }
     MQAS_PB_STREAM_TEMPLATE_DECL
@@ -419,8 +419,7 @@ namespace mqas::core {
         auto buf = ProtoBufMsg::write_msg<SM>(m);
         if (!buf)
             return false;
-        write_lazy({ *buf });
-        return true;
+        return write_lazy({*buf});
     }
     MQAS_PB_STREAM_TEMPLATE_DECL
     template<class SM>
@@ -450,16 +449,13 @@ namespace mqas::core {
         auto data = msg.generate();
         if(!data)return false;
         auto out = _outer.lock();
-        auto outer_ret = out == nullptr ? -1 : out->on_send_sv_msg(msg, data.value());
+        auto outer_ret = out && out->is_current_stream(*this) ? out->on_send_sv_msg(msg, data.value(), lazy) : -1;
         if (outer_ret == -1)
-        {
-            assert(false);
             return false;
-        }
         if(outer_ret == 1 || outer_ret == 2)
             return outer_ret == 1;
         else
-            return lazy ? (write_lazy({*data}),true) : write({*data});
+            return lazy ? write_lazy(*data) : write(*data);
     }
     MQAS_PB_STREAM_TEMPLATE_DECL
     size_t ProtoBufStream<S, M...>::try_parse_outer(const std::span<const uint8_t>& current)

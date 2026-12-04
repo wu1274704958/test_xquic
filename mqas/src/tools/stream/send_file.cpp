@@ -79,7 +79,7 @@ sigc::connection mqas::tools::SendFileStream::add_on_change_ret_err_cb(const typ
 }
 
 void mqas::tools::SendFileStream::on_close() {
-    IStream::on_close();
+    StreamBase::on_close();
     close_file_sync();
 }
 

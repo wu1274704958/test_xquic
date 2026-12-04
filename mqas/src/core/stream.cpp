@@ -53,6 +53,121 @@ std::tuple<std::optional<mqas::core::stream_variant_msg>,size_t> mqas::core::str
     return {msg,use_len};
 }
 
+std::shared_ptr<mqas::core::IStreamVariantMgr> mqas::core::IStreamVariant::current_outer() const
+{
+    auto outer = get_outer();
+    if (!outer || !outer->is_current_stream(*this)) return {};
+    return outer;
+}
+
+size_t mqas::core::IStreamVariant::do_read()
+{
+    if (auto outer = current_outer()) return outer->IStream::do_read();
+    return 0;
+}
+
+void mqas::core::IStreamVariant::do_write()
+{
+    if (auto outer = current_outer()) outer->IStream::do_write();
+}
+
+bool mqas::core::IStreamVariant::write(const std::span<uint8_t>& data)
+{
+    if (auto outer = current_outer()) return outer->write(data);
+    return false;
+}
+
+void mqas::core::IStreamVariant::write_buf(const std::span<uint8_t>& data)
+{
+    if (auto outer = current_outer()) outer->write_buf(data);
+}
+
+bool mqas::core::IStreamVariant::write_lazy(const std::span<uint8_t>& data)
+{
+    if (auto outer = current_outer()) return outer->write_lazy(data);
+    return false;
+}
+
+void mqas::core::IStreamVariant::want_write_lazy(bool enabled)
+{
+    if (auto outer = current_outer()) outer->want_write_lazy(enabled);
+}
+
+size_t mqas::core::IStreamVariant::pending_write_size() const
+{
+    if (auto outer = current_outer()) return outer->pending_write_size();
+    return 0;
+}
+
+bool mqas::core::IStreamVariant::want_read(bool enabled) const
+{
+    if (auto outer = current_outer()) return outer->want_read(enabled);
+    return false;
+}
+
+bool mqas::core::IStreamVariant::want_write(bool enabled) const
+{
+    if (auto outer = current_outer()) return outer->want_write(enabled);
+    return false;
+}
+
+bool mqas::core::IStreamVariant::flush() const
+{
+    if (auto outer = current_outer()) return outer->flush();
+    return false;
+}
+
+bool mqas::core::IStreamVariant::shutdown(StreamAspect how)
+{
+    if (auto outer = current_outer()) return outer->shutdown(how);
+    return false;
+}
+
+bool mqas::core::IStreamVariant::close()
+{
+    if (auto outer = current_outer()) return outer->close();
+    return false;
+}
+
+bool mqas::core::IStreamVariant::has_unread_data() const
+{
+    return unread_size() != 0;
+}
+
+size_t mqas::core::IStreamVariant::unread_size() const
+{
+    if (auto outer = current_outer()) return outer->unread_size();
+    return 0;
+}
+
+std::span<const uint8_t> mqas::core::IStreamVariant::read_all_not_move() const
+{
+    if (auto outer = current_outer()) return outer->read_all_not_move();
+    return {};
+}
+
+std::span<const uint8_t> mqas::core::IStreamVariant::read(size_t size)
+{
+    if (auto outer = current_outer()) return outer->read(size);
+    return {};
+}
+
+std::span<const uint8_t> mqas::core::IStreamVariant::read_all()
+{
+    if (auto outer = current_outer()) return outer->read_all();
+    return {};
+}
+
+void mqas::core::IStreamVariant::clear_read_buf()
+{
+    if (auto outer = current_outer()) outer->clear_read_buf();
+}
+
+size_t mqas::core::IStreamVariant::on_read(const std::span<const uint8_t>&)
+{
+    return 0;
+}
+
 mqas::core::StreamVariantErrcode
 mqas::core::IStreamVariant::on_change(const std::span<uint8_t>& params,
                                            std::vector<uint8_t>& ret_buf)
@@ -90,7 +205,7 @@ bool mqas::core::IStreamVariant::req_quit(const std::span<uint8_t> &d,bool lazy)
     msg.extra_params = d;
     auto data = msg.generate();
     if(!data)return false;
-    bool ret = lazy ? (write_lazy({*data}),true) : write({*data});
+    bool ret = lazy ? write_lazy(*data) : write(*data);
     if (ret) { 
         setWaitingPeerChangeAck(true);
         on_req_quit();
@@ -111,9 +226,7 @@ void mqas::core::IStreamVariant::setStreamTag(size_t streamTag) {
 
 void mqas::core::IStreamVariant::on_req_quit()
 {
-    auto outer = _outer.lock();
-    if (outer)
-        outer->on_req_quit();
+    if (auto outer = current_outer()) outer->on_req_quit();
 }
 std::shared_ptr<mqas::core::IStreamVariantMgr> mqas::core::IStreamVariant::get_outer() const
 {

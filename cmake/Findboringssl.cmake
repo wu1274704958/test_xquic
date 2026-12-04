@@ -15,8 +15,13 @@ if(NOT SSL_PATH)
     
     set(VCPKG_BINARAY_DIR "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin")
 
-    find_file(boringssl_ssl_BINARY "ssl${CMAKE_SHARED_LIBRARY_SUFFIX}" PATHS ${VCPKG_BINARAY_DIR} REQUIRED)
-    find_file(boringssl_crypto_BINARY "crypto${CMAKE_SHARED_LIBRARY_SUFFIX}" PATHS ${VCPKG_BINARAY_DIR} REQUIRED)
+    if(WIN32)
+        find_file(boringssl_ssl_BINARY "ssl${CMAKE_SHARED_LIBRARY_SUFFIX}" PATHS ${VCPKG_BINARAY_DIR} REQUIRED)
+        find_file(boringssl_crypto_BINARY "crypto${CMAKE_SHARED_LIBRARY_SUFFIX}" PATHS ${VCPKG_BINARAY_DIR} REQUIRED)
+    else()
+        set(boringssl_ssl_BINARY "${boringssl_ssl_LIBRARY}")
+        set(boringssl_crypto_BINARY "${boringssl_crypto_LIBRARY}")
+    endif()
     set(boringssl_BINARY
         ${boringssl_ssl_BINARY}
         ${boringssl_crypto_BINARY}
@@ -38,8 +43,13 @@ else()
         ${boringssl_crypto_LIBRARY}
     )
 
-    find_file(boringssl_ssl_BINARY "ssl${CMAKE_SHARED_LIBRARY_SUFFIX}" PATHS "${SSL_PATH}/bin" NO_DEFAULT_PATH REQUIRED)
-    find_file(boringssl_crypto_BINARY "crypto${CMAKE_SHARED_LIBRARY_SUFFIX}" PATHS "${SSL_PATH}/bin" NO_DEFAULT_PATH REQUIRED)
+    if(WIN32)
+        find_file(boringssl_ssl_BINARY "ssl${CMAKE_SHARED_LIBRARY_SUFFIX}" PATHS "${SSL_PATH}/bin" NO_DEFAULT_PATH REQUIRED)
+        find_file(boringssl_crypto_BINARY "crypto${CMAKE_SHARED_LIBRARY_SUFFIX}" PATHS "${SSL_PATH}/bin" NO_DEFAULT_PATH REQUIRED)
+    else()
+        set(boringssl_ssl_BINARY "${boringssl_ssl_LIBRARY}")
+        set(boringssl_crypto_BINARY "${boringssl_crypto_LIBRARY}")
+    endif()
     set(boringssl_BINARY
         ${boringssl_ssl_BINARY}
         ${boringssl_crypto_BINARY}

@@ -14,7 +14,7 @@
 template<typename S>                                                                                \
 requires requires{                                                                                  \
     requires std::is_default_constructible_v<S>;                                                    \
-    requires std::is_base_of_v<IStream, S>;                                                         \
+    requires std::is_base_of_v<IStream, S> && StreamInterface<S>;                                   \
 }
 
 namespace mqas::core

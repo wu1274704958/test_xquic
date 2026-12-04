@@ -36,114 +36,100 @@ struct has_member_function_on_pause<T, std::void_t<decltype(std::declval<T>().on
 
 namespace mqas::core{
     MQAS_STREAM_IMPL_TEMPLATE_DECL
-    size_t StreamVariant<S...>::do_read() {
-        if(_stream_tag == 0)
-        {
-            return do_read_shell();
-        }else{
-            return do_read_hold();
-        }
-    }
-    MQAS_STREAM_IMPL_TEMPLATE_DECL
-    size_t StreamVariant<S...>::do_read_shell()
+    size_t StreamVariant<S...>::do_read()
     {
-        auto ret = IStream::do_read();
-        while(IStream::has_unread_data()) {
-            const auto span = IStream::read_all_not_move();
-            if (const auto read_len = on_read(span); read_len > 0)
-                IStream::move_read_pos_uncheck(read_len);
-            else if(read_len == 0)
+        if (_current_state == variant_stream_state::closing) return 0;
+        size_t received = 0;
+        auto read = [&]<class Stream>() {
+            const auto stream = get_holds_stream<Stream>();
+            if (!stream || stream->isWaitingPeerChangeAck()) return false;
+            received = stream->do_read();
+            return true;
+        };
+        const bool active = _current_state == variant_stream_state::active;
+        if (!active || !(read.template operator()<typename S::STREAM_TYPE>() || ...))
+            received = IStream::do_read();
+
+        dispatch_read_buffer();
+        if (!received && _current_state == variant_stream_state::req_wait_ack)
+            abort_change();
+        return received;
+    }
+
+    MQAS_STREAM_IMPL_TEMPLATE_DECL
+    void StreamVariant<S...>::dispatch_read_buffer()
+    {
+        while (_current_state != variant_stream_state::closing && IStream::has_unread_data()) {
+            const auto bytes = IStream::read_all_not_move();
+            size_t consumed = 0;
+            auto dispatch = [&]<class Stream>() {
+                const auto stream = get_holds_stream<Stream>();
+                if (!stream || stream->isWaitingPeerChangeAck()) return false;
+                consumed = stream->on_read(bytes);
+                return true;
+            };
+            if (_current_state != variant_stream_state::active ||
+                !(dispatch.template operator()<typename S::STREAM_TYPE>() || ...))
+                consumed = on_read(bytes);
+
+            if (!consumed) break;
+            if (consumed > bytes.size()) {
+                abort_change();
                 break;
+            }
+            IStream::move_read_pos_uncheck(consumed);
         }
-        return ret;
     }
+
     MQAS_STREAM_IMPL_TEMPLATE_DECL
-    size_t StreamVariant<S...>::do_read_hold()
+    void StreamVariant<S...>::drain_held_data()
     {
-        size_t ret = 0;
-        ((std::holds_alternative<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var) && (ret = do_read_curr(*std::get<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var)))),...);
-        return ret;
+        dispatch_read_buffer();
     }
+
     MQAS_STREAM_IMPL_TEMPLATE_DECL
     void StreamVariant<S...>::do_write()
     {
-        if(_stream_tag == 0)
-        {
+        auto write_child = [&]<class Stream>() {
+            const auto stream = get_holds_stream<Stream>();
+            if (!stream) return false;
+            stream->do_write();
+            return true;
+        };
+        if (_current_state == variant_stream_state::closing) return;
+        if (!(write_child.template operator()<typename S::STREAM_TYPE>() || ...))
             IStream::do_write();
-        }else{
-            ((std::holds_alternative<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var) && (std::get<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var)->do_write(),false)),...);
-        }
     }
+
     MQAS_STREAM_IMPL_TEMPLATE_DECL
     void StreamVariant<S...>::on_close()
     {
+        _current_state = variant_stream_state::closing;
+        IStream::on_close();
         on_close_signal.emit(get_holds_stream(_stream_tag));
-        if(_stream_tag == 0)
-        {
-            IStream::on_close();
-        }else{
-            ((std::holds_alternative<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var) && (std::get<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var)->on_close(),false)),...);
-        }
+        auto close_child = [&]<class Stream>() {
+            if (const auto stream = get_holds_stream<Stream>()) stream->on_close();
+        };
+        (close_child.template operator()<typename S::STREAM_TYPE>(), ...);
     }
+
     MQAS_STREAM_IMPL_TEMPLATE_DECL
     void StreamVariant<S...>::on_reset(StreamAspect how)
     {
-        if(_stream_tag == 0)
-        {
-            IStream::on_reset(how);
-        }else{
-            ((std::holds_alternative<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var) && (std::get<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var)->on_reset(how),false)),...);
-        }
+        IStream::on_reset(how);
+        auto reset_child = [&]<class Stream>() {
+            if (const auto stream = get_holds_stream<Stream>()) stream->on_reset(how);
+        };
+        (reset_child.template operator()<typename S::STREAM_TYPE>(), ...);
     }
+
     MQAS_STREAM_IMPL_TEMPLATE_DECL
     template <bool Lazy>
-    bool StreamVariant<S...>::write(const std::span<uint8_t>& d)
+    bool StreamVariant<S...>::write(const std::span<uint8_t>& data)
     {
-        if(_stream_tag == 0)
-        {
-            if constexpr(Lazy)
-            { 
-                IStream::write_lazy(d);
-                return true;
-            }
-            else {
-                return IStream::write(d);
-            }
-        }else{
-            bool ret = false;
-            if constexpr (Lazy)
-            {
-                ((std::holds_alternative<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var) && (ret = (std::get<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var)->write_lazy(d),true))), ...);
-            }
-            else {
-                ((std::holds_alternative<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var) && (ret = std::get<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var)->write(d))),...);
-            }
-            return ret;
-        }
-    }
-    MQAS_STREAM_IMPL_TEMPLATE_DECL
-    bool StreamVariant<S...>::want_read(bool f) const
-    {
-        if(_stream_tag == 0)
-        {
-            return IStream::want_read(f);
-        }else{
-            bool ret = false;
-            ((std::holds_alternative<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var) && ret = std::get<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var)->want_read(f)),...);
-            return ret;
-        }
-    }
-    MQAS_STREAM_IMPL_TEMPLATE_DECL
-    bool StreamVariant<S...>::want_write(bool f) const
-    {
-        if(_stream_tag == 0)
-        {
-            return IStream::want_write(f);
-        }else{
-            bool ret = false;
-            ((std::holds_alternative<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var) && ret = std::get<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var)->want_write(f)),...);
-            return ret;
-        }
+        if (_current_state == variant_stream_state::closing) return false;
+        if constexpr (Lazy) return IStream::write_lazy(data);
+        return IStream::write(data);
     }
 
     MQAS_STREAM_IMPL_TEMPLATE_DECL
@@ -166,76 +152,6 @@ namespace mqas::core{
             IStream::set_cxt(c);
         }else{
             ((std::holds_alternative<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var) && (std::get<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var)->set_cxt(c),false)),...);
-        }
-    }
-    MQAS_STREAM_IMPL_TEMPLATE_DECL
-    void StreamVariant<S...>::clear_read_buf()
-    {
-        if(_stream_tag == 0)
-        {
-            IStream::clear_read_buf();
-        }else{
-            ((std::holds_alternative<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var) && (std::get<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var)->clear_read_buf(),false)),...);
-        }
-    }
-    MQAS_STREAM_IMPL_TEMPLATE_DECL
-    bool StreamVariant<S...>::has_unread_data() const
-    {
-        if(_stream_tag == 0)
-        {
-            return IStream::has_unread_data();
-        }else{
-            bool ret = false;
-            ((std::holds_alternative<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var) && ret = std::get<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var)->has_unread_data()),...);
-            return ret;
-        }
-    }
-    MQAS_STREAM_IMPL_TEMPLATE_DECL
-    std::span<const uint8_t> StreamVariant<S...>::read(size_t sz)
-    {
-        if(_stream_tag == 0)
-        {
-            return IStream::read(sz);
-        }else{
-            std::span<const uint8_t> ret;
-            ((std::holds_alternative<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var) && (ret = std::get<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var)->read(sz),false)),...);
-            return ret;
-        }
-    }
-    MQAS_STREAM_IMPL_TEMPLATE_DECL
-    std::span<const uint8_t> StreamVariant<S...>::read_all()
-    {
-        if(_stream_tag == 0)
-        {
-            return IStream::read_all();
-        }else{
-            std::span<const uint8_t> ret;
-            ((std::holds_alternative<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var) && (ret = std::get<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var)->read_all()),false),...);
-            return ret;
-        }
-    }
-    MQAS_STREAM_IMPL_TEMPLATE_DECL
-    std::span<const uint8_t> StreamVariant<S...>::read_all_not_move() const
-    {
-        if(_stream_tag == 0)
-        {
-            return IStream::read_all_not_move();
-        }else{
-            std::span<const uint8_t> ret;
-            ((std::holds_alternative<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var) && (ret = std::get<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var)->read_all_not_move()),false),...);
-            return ret;
-        }
-    }
-    MQAS_STREAM_IMPL_TEMPLATE_DECL
-    size_t  StreamVariant<S...>::unread_size() const
-    {
-        if(_stream_tag == 0)
-        {
-            return IStream::unread_size();
-        }else{
-            size_t ret;
-            ((std::holds_alternative<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var) && ret = std::get<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var)->unread_size()),...);
-            return ret;
         }
     }
     MQAS_STREAM_IMPL_TEMPLATE_DECL
@@ -279,12 +195,8 @@ namespace mqas::core{
     MQAS_STREAM_IMPL_TEMPLATE_DECL
     bool StreamVariant<S...>::isWaitingPeerChangeAck() const
     {
-        bool ret = false;
-        if(_stream_tag > 0)
-        {
-            ((std::holds_alternative<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var) && ret = std::get<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var)->isWaitingPeerChangeAck()),...);
-        }
-        return ret;
+        return ((std::holds_alternative<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var) &&
+            std::get<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var)->isWaitingPeerChangeAck()) || ...);
     }
     MQAS_STREAM_IMPL_TEMPLATE_DECL
     void StreamVariant<S...>::setWaitingPeerChangeAck(bool v)
@@ -314,8 +226,8 @@ namespace mqas::core{
                     else {
                         _current_state = variant_stream_state::active;
                         setWaitingPeerChangeAck(false);
+                        on_peer_change_ack(msg->errcode,msg->extra_params);
                     }
-                    on_peer_change_ack(msg->errcode,msg->extra_params);
                 }else // is req
                 {
                     std::vector<uint8_t> ret_buf{};
@@ -327,12 +239,16 @@ namespace mqas::core{
                         LOG(ERROR) << "req_change_to by peer " << msg->param1 << " change self failed error = " << (size_t)change_ret;
                         msg->errcode = change_ret;
                     }else{
+                        _current_state = variant_stream_state::negotiating;
                         change_ret = change_to(static_cast<size_t>(msg->param1),msg->extra_params,ret_buf);
                         if(change_ret != StreamVariantErrcode::ok && change_ret != StreamVariantErrcode::skip_and_manual) {
                             LOG(ERROR) << "StreamVariant handle req change to " << msg->param1 << " failed error = " << (int)change_ret;
                             msg->errcode = change_ret;
+                            if (_current_state == variant_stream_state::negotiating) {
+                                _current_state = variant_stream_state::none;
+                                clear_curr_stream();
+                            }
                         }
-                        _current_state = variant_stream_state::active;
                         if (change_ret == StreamVariantErrcode::skip_and_manual)
                         {
                             _current_state = variant_stream_state::half_active;
@@ -344,7 +260,10 @@ namespace mqas::core{
                     else
                         msg->extra_params = {};
                     auto data = msg->generate();
-                    write({data->begin(),data->end()});
+                    if (!data || !write(*data))
+                        abort_change();
+                    else if (msg->errcode == StreamVariantErrcode::ok)
+                        _current_state = variant_stream_state::active;
                 }
                 break;
             case stream_variant_cmd::req_quit_hold_stream:
@@ -468,37 +387,6 @@ namespace mqas::core{
         return !std::holds_alternative<std::monostate>(_stream_var);
     }
     MQAS_STREAM_IMPL_TEMPLATE_DECL
-    template<typename CS>
-    requires (std::is_base_of_v<IStream,CS>)
-    size_t StreamVariant<S...>::do_read_curr(CS& cs)
-    {
-        if(cs.isWaitingPeerChangeAck())
-            return do_read_shell();
-        const auto ret = cs.do_read();
-        while (cs.has_unread_data()) {
-            const auto span = cs.read_all_not_move();
-            if (const size_t read_len = cs.on_read(span);read_len > 0) {
-                cs.move_read_pos_uncheck(read_len);
-                if(cs.has_unread_data() && cs.isWaitingPeerChangeAck())
-                {
-                    hold_stream_unread_moveto_shell(cs);
-                    return do_read_shell();
-                }
-            }else if(read_len == 0)
-                break;
-        }
-        return ret;
-    }
-    MQAS_STREAM_IMPL_TEMPLATE_DECL
-    template<typename CS>
-    requires (std::is_base_of_v<IStream,CS>)
-    void StreamVariant<S...>::hold_stream_unread_moveto_shell(CS& cs)
-    {
-        const auto span = cs.read_all();
-        IStream::append_unread(std::span<uint8_t>((uint8_t*)span.data(),span.size()));
-    }
-
-    MQAS_STREAM_IMPL_TEMPLATE_DECL
     template<typename CS, typename F,typename ... Ss>
     requires requires{
         requires variability_stream_require<CS> && variability_stream_pair_require<F>;
@@ -579,6 +467,7 @@ namespace mqas::core{
                 return false;
             }
             std::vector<uint8_t> ret_buf{}; 
+            _current_state = variant_stream_state::negotiating;
             ret = change_to_uncheck<F,true>(change_params,ret_buf);                               //request change by self can be not support
             if(ret != StreamVariantErrcode::ok && ret != StreamVariantErrcode::skip_and_manual && ret != StreamVariantErrcode::not_support)
             {
@@ -674,13 +563,35 @@ namespace mqas::core{
     }
 
     MQAS_STREAM_IMPL_TEMPLATE_DECL
+    bool StreamVariant<S...>::is_active_stream(const IStreamVariant& stream) const
+    {
+        return _current_state == variant_stream_state::active && is_current_stream(stream);
+    }
+
+    MQAS_STREAM_IMPL_TEMPLATE_DECL
+    bool StreamVariant<S...>::is_current_stream(const IStreamVariant& stream) const
+    {
+        return _current_state != variant_stream_state::closing &&
+            ((std::holds_alternative<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var) &&
+              std::get<std::shared_ptr<typename S::STREAM_TYPE>>(_stream_var).get() == &stream) || ...);
+    }
+
+    MQAS_STREAM_IMPL_TEMPLATE_DECL
+    void StreamVariant<S...>::abort_change()
+    {
+        _current_state = variant_stream_state::closing;
+        IStream::close();
+        connect_cxt_->engine_cxt_->process_conns_lazy();
+    }
+
+    MQAS_STREAM_IMPL_TEMPLATE_DECL
     void StreamVariant<S...>::on_req_quit()
     {
         _current_state = variant_stream_state::quit_wait_ack;
     }
     //-1 error; 0 success; 1 success but not write;2 write but failed
     MQAS_STREAM_IMPL_TEMPLATE_DECL
-    int StreamVariant<S...>::on_send_sv_msg(const stream_variant_msg& msg,std::vector<uint8_t>& buf)
+    int StreamVariant<S...>::on_send_sv_msg(const stream_variant_msg& msg,std::vector<uint8_t>& buf,bool lazy)
     {
         bool need_write = false;
         if (msg.param1 != _stream_tag)
@@ -696,11 +607,16 @@ namespace mqas::core{
         switch (_current_state)
         {
         case variant_stream_state::half_active:
-            _current_state = is_ok ? variant_stream_state::active : variant_stream_state::none;
-            need_write = !is_ok;
-            if (!is_ok)
+        {
+            if (!is_ok) {
+                _current_state = variant_stream_state::none;
                 clear_curr_stream();
-            break;
+            }
+            const bool queued = is_ok && lazy ? write<true>(buf) : write(buf);
+            if (!queued) abort_change();
+            else if (is_ok) _current_state = variant_stream_state::active;
+            return queued ? 1 : 2;
+        }
         case variant_stream_state::half_req:
             _current_state = is_ok ? variant_stream_state::req_wait_ack : variant_stream_state::none;
             need_write = !is_ok;

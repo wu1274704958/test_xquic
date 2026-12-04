@@ -96,7 +96,7 @@ mqas::tools::RecvFileStream::on_peer_quit_msg_s(const std::shared_ptr<proto::Sen
 }
 
 void mqas::tools::RecvFileStream::on_close() {
-    IStream::on_close();
+    StreamBase::on_close();
     if(!write_req_.empty())
     {
         for(auto & i : write_req_)
