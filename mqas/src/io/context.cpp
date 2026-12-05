@@ -164,19 +164,33 @@ namespace mqas::io
 			::uv_run(loop.get(),static_cast<uv_run_mode>(mode));
 	}
 
-	void Context::run_until(std::atomic_bool& v) 
+	void Context::run_until(std::atomic_bool& running)
 	{
-		if (loop)
-		{
-			Context& cxt = *this;
-			auto idle = make_handle<io::Idle>();
-			idle->start([&](io::Idle* self)
-			{
-				if (!v)
-					cxt.stop();
-			});
-			::uv_run(loop.get(), uv_run_mode::UV_RUN_DEFAULT);
-		}
+		if (!loop || !running.load()) return;
+
+		uv_timer_t timer{};
+		if (const int rc = uv_timer_init(loop.get(), &timer); rc < 0)
+			throw Exception(rc);
+
+		constexpr uint64_t shutdown_poll_ms = 100;
+		timer.data = &running;
+		const int rc = uv_timer_start(&timer, [](uv_timer_t* handle) {
+			if (!static_cast<std::atomic_bool*>(handle->data)->load())
+				uv_stop(handle->loop);
+		}, shutdown_poll_ms, shutdown_poll_ms);
+		if (rc == 0)
+			run();
+
+		// Keep the stack handle alive until libuv has closed it.
+		bool closed = false;
+		timer.data = &closed;
+		uv_close(reinterpret_cast<uv_handle_t*>(&timer), [](uv_handle_t* handle) {
+			*static_cast<bool*>(handle->data) = true;
+		});
+		while (!closed)
+			run(RunMode::NOWAIT);
+		if (rc < 0)
+			throw Exception(rc);
 	}
 
 	void Context::stop() const

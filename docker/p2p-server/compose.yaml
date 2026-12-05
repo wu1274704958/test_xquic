@@ -2,6 +2,7 @@ services:
   p2p:
     image: mqas-p2p-server:local
     restart: unless-stopped
+    stop_signal: SIGINT
     ports:
       - "8084:8084/udp"
     volumes:
@@ -10,6 +11,7 @@ services:
   relay:
     image: mqas-p2p-server:local
     restart: unless-stopped
+    stop_signal: SIGINT
     entrypoint: ["/opt/app/bin/test_relay_ser"]
     command: []
     ports:
